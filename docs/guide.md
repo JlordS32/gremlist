@@ -8,9 +8,11 @@ Each note is its own window. Drag it by the top bar, or by its creature if it ha
 | --- | --- |
 | Press + or Ctrl+N | Open a new note. Type its title, then press Enter for the first task |
 | Type in the last row and press Enter | Add a task |
-| Press Enter inside a task | Split it in two |
+| Press Enter inside a task | Split it in two. In the dashboard and Today, Enter only saves |
+| Press Esc in a menu or a task's details | Go back |
 | Press Backspace in an empty task | Remove it |
 | Paste several lines | Add one task for each line |
+| Click the empty part of a note | Write at the end |
 | Click a tick box | Finish a task, or bring it back |
 | Drag a tick box up or down | Move the task, on sticky notes only |
 | Click the three dots beside a task | Set a date, reminder, repeat, priority or steps |
@@ -32,7 +34,7 @@ The first four keys also work on tasks in the dashboard. An unfinished new task 
 
 ### Plain writing
 
-Press Or just write in an empty note, or use the tick box button, to write without tick boxes. Enter starts a new line and pasted text stays as it is. A note can hold both text and tasks. Plain text stays on its note: it is not listed or counted in the dashboard.
+Press Or just write in an empty note, or use the tick box button, to write without tick boxes. Enter starts a new line and pasted text stays as it is. A note can hold both text and tasks. The dashboard shows plain text on the note's own page and in search. It is not counted as a task.
 
 The three dots at the top open the note's menu. The first part is about this note: stay on top, change look, hide finished tasks, and delete. The second part opens the dashboard, Today or the pomodoro timer. The Today note has the same menu.
 
@@ -54,9 +56,9 @@ End a new task with words like these and Gremlist takes them out of the text and
 | `every day`, `every weekday`, `every monday 9am`, `every month` | It comes back |
 | `!` or `!!` | Important or urgent |
 
-Only the end of the task is read, so "friday drinks with Sam" stays as it is. Lone "sat" and "sun" are left alone too: write "on sun" or "saturday".
+This also works when you change the words of a task you already have. Only the end of the task is read, so "friday drinks with Sam" stays as it is. Lone "sat" and "sun" are left alone too: write "on sun" or "saturday".
 
-Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. On my Today list puts it in Today without a reminder. Ticking the task does not need its steps to be ticked.
+Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. Add to the Today page plans it for today without changing its date or setting a reminder. Ticking the task does not need its steps to be ticked.
 
 ### Reminders
 
@@ -141,7 +143,7 @@ Open Settings, tick "Show my tasks on my phone" and scan the code with the phone
 
 Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound.
 
-To count pomodoros for a task, point at the task and press the clock, or choose Use the timer in its details.
+To count pomodoros for a task, point at the task and press play, or choose Use the timer in its details.
 
 The focus time of that task adds up and shows under it, also for rounds you did not finish. Pausing stops the count.
 
@@ -168,7 +170,7 @@ Text is darkened or lightened when a colour change would make it hard to read. T
 
 ## Undo
 
-Deleting a task or a note, hiding finished tasks, and Use on everything can each be undone for 8 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
+Deleting a task or a note, hiding finished tasks, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
 
 ## Where things are kept
 

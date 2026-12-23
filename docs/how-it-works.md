@@ -89,7 +89,7 @@ Notes are drawn at a whole number of screen pixels for each art pixel, and shrin
 
 A look marked `smooth` may have no pictures. `skin.rs` then leaves that part of the `Dress` empty, and each screen draws the vector version from `smooth.rs` or skips it. The check is per part, so parts from pixel and smooth looks mix freely.
 
-A saved look with no theme or movement written down reads as Plain and Lively, the defaults before Dark, so old files never change.
+A saved look with no theme or movement written down reads as Gremlin (its id is `plain`) and Lively, the defaults before Dark, so old files never change.
 
 ## Tests
 

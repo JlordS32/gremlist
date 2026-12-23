@@ -62,6 +62,13 @@ pub struct Spark {
     pub frame: u32,
 }
 
+pub struct Edited {
+    pub task: u64,
+    pub before: String,
+    pub literal: bool,
+    pub chip: Option<Rect>,
+}
+
 #[derive(Clone)]
 pub struct Writing {
     pub id: Id,
@@ -85,6 +92,7 @@ pub struct Live {
     pub draft_note: Option<u64>,
     pub focus: Option<(u64, usize)>,
     pub editing: Option<u64>,
+    pub edited: Option<Edited>,
     pub focus_draft: bool,
     pub focus_title: bool,
     pub ticked: HashMap<u64, f64>,
@@ -130,6 +138,7 @@ pub struct World {
     pub weeks_back: u32,
     pub by_week: bool,
     pub tuning: bool,
+    pub looks_opened: u64,
     pub rang: Vec<Win>,
     pub tray: bool,
     pub shortcut_taken: bool,
@@ -139,7 +148,7 @@ pub struct World {
 }
 
 pub const INBOX: &str = "Inbox";
-const WELCOME: &str = "Your sticky notes are separate windows. Put them anywhere on your desktop. This window lists the tasks from all of them. In any program, Ctrl+Alt+N adds a task.";
+const WELCOME: &str = "Your sticky notes are separate windows. Put them anywhere on your desktop. This window lists the tasks from all of them.";
 
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -220,6 +229,7 @@ impl World {
             weeks_back: 0,
             by_week: false,
             tuning: false,
+            looks_opened: 0,
             rang: Vec::new(),
             tray: false,
             shortcut_taken: false,
@@ -337,6 +347,19 @@ impl World {
     }
 
     pub fn open(&mut self, win: Win) {
+        let lost = self.place(win).is_some_and(|place| place.pos.is_none());
+        if lost
+            && !matches!(win, Win::Board | Win::Quick)
+            && let Some([x, y]) = self.data.board_place.pos
+        {
+            let want = [x + self.data.board_place.size[0] + 16.0, y];
+            let size = self.place(win).map_or([0.0; 2], |place| place.size);
+            let spot = self.open_spot(win, want, size);
+            let spot = spot.unwrap_or_else(|| self.free_spot(want, 34.0));
+            if let Some(place) = self.place(win) {
+                place.pos = Some(spot);
+            }
+        }
         if let Some(place) = self.place(win) {
             place.open = true;
         }
@@ -362,7 +385,9 @@ impl World {
         self.page = page;
         self.filter = filter;
         self.search.clear();
-        self.live(Win::Board).details = None;
+        let live = self.live(Win::Board);
+        (live.details, live.sure) = (None, false);
+        self.looks_opened += u64::from(page == Page::Looks);
     }
 
     pub fn new_note(&mut self, from: Win) {
@@ -379,7 +404,11 @@ impl World {
             (_, Some((Some([x, y]), _))) => Some([x + step, y + step]),
             _ => None,
         };
-        let pos = pos.map(|pos| self.free_spot(pos, step));
+        let size = Place::default().size;
+        let pos = pos.map(|pos| {
+            let open = self.open_spot(Win::Quick, pos, size);
+            open.unwrap_or_else(|| self.free_spot(pos, step))
+        });
         let look = if self.data.surprise_new {
             self.surprise()
         } else {
@@ -388,6 +417,39 @@ impl World {
         let id = self.data.add_note(look, pos);
         self.live(Win::Note(id)).focus_title = true;
         self.raise = Some(Win::Note(id));
+    }
+
+    fn open_spot(&mut self, own: Win, want: [f32; 2], size: [f32; 2]) -> Option<[f32; 2]> {
+        let taken: Vec<_> = self
+            .windows()
+            .into_iter()
+            .filter(|win| *win != own)
+            .filter_map(|win| self.place(win).and_then(|p| Some((p.pos?, p.size))))
+            .collect();
+        let free = |[x, y]: [f32; 2]| {
+            let [right, bottom] = [x + size[0], y + size[1]];
+            let on_desk = [(x, y), (right, y), (x, bottom), (right, bottom)]
+                .into_iter()
+                .all(|(x, y)| platform::on_desk(x, y));
+            on_desk
+                && taken.iter().all(|([a, b], [wide, tall])| {
+                    right + 8.0 <= *a
+                        || a + wide + 8.0 <= x
+                        || bottom + 8.0 <= *b
+                        || b + tall + 8.0 <= y
+                })
+        };
+        if free(want) {
+            return Some(want);
+        }
+        let [left, top, wide, tall] = platform::screen()?;
+        let step = 24.0;
+        let across = |room: f32| (0..(room / step).max(0.0) as i32).map(move |i| i as f32 * step);
+        let far = |[x, y]: [f32; 2]| (x - want[0]).powi(2) + (y - want[1]).powi(2);
+        across(wide)
+            .flat_map(|x| across(tall).map(move |y| [left + x + 8.0, top + y + 8.0]))
+            .filter(|spot| free(*spot))
+            .min_by(|a, b| far(*a).total_cmp(&far(*b)))
     }
 
     fn free_spot(&self, [mut x, mut y]: [f32; 2], step: f32) -> [f32; 2] {
@@ -812,6 +874,7 @@ fn first_run() -> Data {
         "Type below to add one, like: call Sam friday 3pm",
         "Click the dots beside a task for dates and reminders",
         "Press + at the top for another note",
+        "Press Ctrl+Alt+N in any program to add a task",
     ] {
         data.add_task(note, None, text, stamp);
     }

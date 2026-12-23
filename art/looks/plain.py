@@ -2,7 +2,7 @@ import pix
 from looks import common
 
 THEME = common.theme(
-    "Plain",
+    "Gremlin",
     "atkinson",
     ([12, 18, 12, 12], [3, 3, 3, 13], [5, 20, 5, 7], 1, 1),
     (2, False, 5),

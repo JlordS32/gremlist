@@ -30,6 +30,7 @@ pub enum Icon {
     Gear,
     Search,
     Chart,
+    Restart,
     Next,
 }
 

@@ -11,7 +11,7 @@ use crate::{
     styling::{Words, note_cursor, pen},
     when,
     widgets::{Icon, icon_for, icon_size, on, one_line, small_px},
-    world::{Page, Win, World, now},
+    world::{Edited, Page, Win, World, now},
 };
 
 pub struct Ink {
@@ -108,7 +108,13 @@ pub fn task_row(
         ui.scroll_to_rect(row, None);
     }
 
-    let focused = ui.memory(|m| m.has_focus(id));
+    let mut focused = ui.memory(|m| m.has_focus(id));
+    let listed = !matches!(win, Win::Note(_)) && !item.plain;
+    if listed && text.replacen('\n', "", 1) == item.text && text != item.text {
+        text = item.text.clone();
+        ui.memory_mut(|m| m.surrender_focus(id));
+        focused = false;
+    }
     if text != item.text
         && let Some(new) = world.data.write_task(note, task, &text, &marks, now())
     {
@@ -119,6 +125,9 @@ pub fn task_row(
             .map_or(0, |line| line.chars().count());
         write_at(ui, Id::unique(("task", win, new)), after_break);
         ui.ctx().request_repaint();
+    }
+    if !item.plain {
+        reread(ui, world, win, dress, ink, &item, focused, text_left);
     }
     if focused {
         note_cursor(world, win, id, Some(task), output.cursor_range);
@@ -205,7 +214,7 @@ pub fn task_row(
             world.delete_task(win, task, time);
         }
         let tip = "Use the pomodoro timer on this";
-        if !done && spot(ui, 1.0, Icon::Clock, ink.text, tip) {
+        if !done && spot(ui, 1.0, Icon::Play, ink.text, tip) {
             world.focus_on(task);
         }
     }
@@ -215,6 +224,65 @@ pub fn task_row(
         world.live(win).details = Some(task);
     }
     Some(row)
+}
+
+#[expect(clippy::too_many_arguments)]
+fn reread(
+    ui: &mut Ui,
+    world: &mut World,
+    win: Win,
+    dress: &Dress,
+    ink: &Ink,
+    old: &Task,
+    focused: bool,
+    left: f32,
+) {
+    let Some(text) = world.data.task(old.id).map(|t| t.text.clone()) else {
+        return;
+    };
+    let live = world.live(win);
+    if focused && text != old.text && live.edited.as_ref().is_none_or(|e| e.task != old.id) {
+        live.edited = Some(Edited {
+            task: old.id,
+            before: old.text.clone(),
+            literal: false,
+            chip: None,
+        });
+    }
+    let Some(edited) = live.edited.take_if(|e| e.task == old.id) else {
+        return;
+    };
+    let mut edited = edited;
+    let stamp = now();
+    let (end, plan) = when::read(&text, when::local(stamp));
+    let known = when::read(&edited.before, when::local(stamp)).1;
+    let heard = !edited.literal && !plan.is_empty() && plan != known;
+    if focused {
+        edited.chip = None;
+        if heard {
+            let chip = ui.horizontal(|ui| {
+                ui.add_space(left - ui.max_rect().left() - 6.0);
+                let room = ui.max_rect().right() - left;
+                details::heard(ui, dress, &plan, ink, room)
+            });
+            edited.chip = Some(chip.response.rect);
+        }
+        world.live(win).edited = Some(edited);
+        return;
+    }
+    let spot = ui.input(|i| i.pointer.interact_pos());
+    let kept = edited
+        .chip
+        .zip(spot)
+        .is_some_and(|(chip, at)| chip.contains(at));
+    if heard
+        && !kept
+        && let Some(item) = world.data.task_mut(old.id)
+    {
+        item.text.truncate(end);
+        item.marks = item.marks.cut(0..item.text.chars().count());
+        item.follow(&plan, stamp);
+    }
 }
 
 pub fn being_edited(ui: &Ui, world: &World, win: Win, task: u64) -> bool {
@@ -452,6 +520,13 @@ fn meta(
 ) -> f32 {
     let stamp = now();
     let mut words = facts(item, stamp);
+    let on_today = win == Win::Today || (win == Win::Board && world.page == Page::Today);
+    let today = when::day_of(stamp);
+    let later = item.due.is_none_or(|due| due.day > today);
+    if item.open() && item.today == Some(today) && later && !on_today {
+        let gap = if words.is_empty() { "" } else { ", " };
+        words = format!("Planned for today{gap}{words}");
+    }
     let by_date = world.data.settings.by_date && world.filter.is_none();
     let mixed = win == Win::Today || (win == Win::Board && (by_date || world.page == Page::Today));
     if mixed && let Some(note) = world.data.note(note) {
@@ -505,7 +580,7 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
     if *place != win {
         return;
     }
-    if time - born > 8.0 {
+    if time - born > 20.0 {
         world.lost = None;
         return;
     }

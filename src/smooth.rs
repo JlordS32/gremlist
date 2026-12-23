@@ -274,5 +274,13 @@ pub fn icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: Color
                 pen.line(&[(x, 5.5), (x, top)]);
             }
         }
+        Icon::Restart => {
+            let arc = (0..=30).map(|step| {
+                let (y, x) = (15.0 + step as f32 * 10.0).to_radians().sin_cos();
+                (x * 5.6, y * 5.6)
+            });
+            pen.line(&arc.collect::<Vec<_>>());
+            pen.line(&[(1.0, -4.0), (4.0, -4.0), (4.0, -7.0)]);
+        }
     }
 }

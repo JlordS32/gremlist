@@ -128,7 +128,13 @@ pub fn bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, sheet: &Paper) -
     if icon_at(ui, dress, Icon::Close, at(0.0), ink, tip).clicked() {
         world.close(win);
     }
-    let menu = world.live(win).menu;
+    let live = world.live(win);
+    if (live.menu || live.details.is_some())
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    {
+        (live.menu, live.details) = (false, None);
+    }
+    let menu = live.menu;
     let (icon, tip) = if menu {
         (Icon::Back, "Back")
     } else {
@@ -176,6 +182,27 @@ pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
         writing(&mut body, world, id, &dress);
     }
     finish(ui, world, win, &dress, &sheet);
+}
+
+pub fn blank(ui: &mut Ui, world: &mut World, win: Win) {
+    let from = ui.cursor().min;
+    let room = Rect::from_min_max(from, pos2(ui.max_rect().right(), ui.clip_rect().bottom()));
+    if room.height() < 4.0 {
+        return;
+    }
+    let click = ui
+        .interact(room, Id::unique(("blank", win)), egui::Sense::click())
+        .on_hover_cursor(egui::CursorIcon::Text);
+    if click.clicked() {
+        let last = match win {
+            Win::Note(id) => world.data.note(id).and_then(|n| n.tasks.last()),
+            _ => None,
+        };
+        match last.filter(|t| t.plain).map(|t| t.id) {
+            Some(task) => world.live(win).focus = Some((task, usize::MAX)),
+            None => world.live(win).focus_draft = true,
+        }
+    }
 }
 
 fn alarm(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) {
@@ -342,6 +369,7 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                 ui.add_space(6.0);
                 label(ui, dress, &dress.spec.words.done, 0.95, ink.faint);
             }
+            blank(ui, world, win);
         });
     if bar > 0.0 {
         let strip = Rect::from_min_max(pos2(area.left(), area.bottom() - bar), area.max);

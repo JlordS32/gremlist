@@ -181,7 +181,9 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
         });
         ui.add_space(6.0);
     }
-    if let Some(notice) = world.notice.clone() {
+    if world.page == Page::Todo
+        && let Some(notice) = world.notice.clone()
+    {
         warning(ui, &notice);
         let ink = dress.palette.panel_ink;
         let fill = dress.palette.panel.lerp_to_gamma(ink, 0.12);
@@ -402,7 +404,7 @@ fn side_row(ui: &mut Ui, dress: &Dress, id: u64, item: Item) -> (bool, bool) {
         let (icon, tip) = if open {
             (Icon::Minus, "Hide it from the desktop")
         } else {
-            (Icon::Pin, "Show it on the desktop")
+            (Icon::Note, "Show it on the desktop")
         };
         let spot = pos2(rect.right() - step / 2.0 - 2.0, rect.center().y);
         toggled = icon_for(ui, dress, id, icon, spot, ink, tip).clicked();
@@ -458,6 +460,9 @@ fn search(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
         world.live(Win::Board).details = None;
         world.search = typed;
     }
+    if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        world.search.clear();
+    }
     if !world.search.is_empty() {
         let end = pos2(rect.right() - step / 2.0, rect.center().y);
         if icon_at(ui, dress, Icon::Close, end, ink.text, "Clear the search").clicked() {
@@ -487,6 +492,10 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
             .lerp_to_gamma(dress.palette.panel_ink, 0.6),
         back: dress.palette.panel,
     };
+    let escape = |i: &mut egui::InputState| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape);
+    if world.live(Win::Board).details.is_some() && ui.input_mut(escape) {
+        world.live(Win::Board).details = None;
+    }
     if matches!(page, Page::Todo | Page::Today)
         && let Some(task) = world.live(Win::Board).details
     {
@@ -584,10 +593,15 @@ fn header(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) 
                     world.go(Page::Looks, None);
                     world.target = Target::Note(id);
                 }
-                if pill(ui, dress, ink, Some(Icon::Bin), "Delete", false) {
-                    world.delete_note(id, ui.input(|i| i.time));
+                let sure = world.live(Win::Board).sure;
+                let words = if sure { "Sure?" } else { "Delete" };
+                if pill(ui, dress, ink, Some(Icon::Bin), words, sure) {
+                    if sure {
+                        world.delete_note(id, ui.input(|i| i.time));
+                    }
+                    world.live(Win::Board).sure = !sure;
                 }
-            } else if page == Page::Todo {
+            } else if page == Page::Todo && !searching {
                 ui.add_space(10.0);
                 label(ui, dress, "Sort by", 0.9, ink.faint);
                 for (name, by_date) in [("Note", false), ("Date", true)] {
@@ -623,15 +637,21 @@ pub fn add_box(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, note: O
         .fill(ink.back.lerp_to_gamma(ink.text, 0.07))
         .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
-            let verb = if world.filter.is_some() {
-                "Add a task".to_owned()
+            let for_today = world.page == Page::Today;
+            let hint = if for_today {
+                "Add a task for today, like: call Sam".to_owned()
+            } else if world.filter.is_some() {
+                "Add a task, like: call Sam friday 3pm".to_owned()
             } else {
-                format!("Add a task to {place}")
+                format!("Add a task to {place}, like: call Sam friday 3pm")
             };
-            let hint = format!("{verb}, like: call Sam friday 3pm");
             draft_row(ui, world, Win::Board, dress, note, ink, Some(&hint));
             if !world.live(Win::Board).draft.trim().is_empty() {
-                let words = format!("Press Enter to add it to {place}");
+                let words = if for_today {
+                    "Press Enter to add it".to_owned()
+                } else {
+                    format!("Press Enter to add it to {place}")
+                };
                 label(ui, dress, &words, 0.85, ink.faint);
             }
         });
@@ -658,7 +678,9 @@ fn by_date(world: &World, groups: Vec<Group>, today: i32) -> Vec<Group> {
         let Some(item) = world.data.task(task) else {
             continue;
         };
+        let planned = item.today == Some(today) && item.due.is_none_or(|due| due.day > today);
         let pile = match item.due.map(|due| due.day - today) {
+            _ if planned => 1,
             Some(..0) => 0,
             Some(0) => 1,
             Some(1) => 2,
@@ -717,7 +739,8 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
             let tasks = n
                 .tasks
                 .iter()
-                .filter(|t| !t.plain && (t.done.is_none() || fresh.contains(&t.id)))
+                .filter(|t| !t.plain || world.filter.is_some() || !search.is_empty())
+                .filter(|t| t.done.is_none() || fresh.contains(&t.id))
                 .filter(|t| !t.text.trim().is_empty() || being_edited(ui, world, win, t.id))
                 .filter(|t| sorted || !search.is_empty() || !t.sleeping(today))
                 .filter(|t| {

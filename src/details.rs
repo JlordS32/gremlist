@@ -37,7 +37,7 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
             ui.set_width(ui.available_width() - 10.0);
             ui.horizontal_wrapped(|ui| {
                 leave = pill(ui, dress, ink, Some(Icon::Back), "Back", false);
-                if pill(ui, dress, ink, Some(Icon::Clock), "Use the timer", false) {
+                if pill(ui, dress, ink, Some(Icon::Play), "Use the timer", false) {
                     world.focus_on(task);
                 }
             });
@@ -60,11 +60,18 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
                         item.set_due(day.map(|day| Due { day, minute }), stamp);
                     }
                 }
+            });
+            if item.due.is_none_or(|due| due.day > today) {
                 let picked = item.today == Some(today);
-                if pill(ui, dress, ink, Some(Icon::Sun), "On my Today list", picked) {
+                let words = if picked {
+                    "Remove from the Today page"
+                } else {
+                    "Add to the Today page"
+                };
+                if pill(ui, dress, ink, Some(Icon::Sun), words, picked) {
                     item.today = (!picked).then_some(today);
                 }
-            });
+            }
 
             section(ui, dress, "Repeat", ink);
             ui.horizontal_wrapped(|ui| {

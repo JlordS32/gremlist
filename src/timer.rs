@@ -42,10 +42,14 @@ pub fn show(ui: &mut Ui, world: &mut World) {
         world.data.pomodoro.place.on_top = !on_top;
     }
     let at = |n: f32| pos2(sheet.bar.right() - step * (n + 0.5), y);
-    if icon_at(ui, &dress, Icon::Close, at(0.0), ink, "Put away").clicked() {
+    if icon_at(ui, &dress, Icon::Close, at(0.0), ink, "Hide the timer").clicked() {
         world.close(win);
     }
-    let menu = world.live(win).menu;
+    let live = world.live(win);
+    if live.menu && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        live.menu = false;
+    }
+    let menu = live.menu;
     let icon = if menu { Icon::Back } else { Icon::Menu };
     if icon_at(
         ui,
@@ -183,7 +187,7 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
     if icon_at(
         ui,
         dress,
-        Icon::Back,
+        Icon::Restart,
         pos2(play.center().x - side, controls_y),
         ink,
         "Start over",

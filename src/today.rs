@@ -5,7 +5,7 @@ use eframe::egui::{self, Rect, Ui, pos2, vec2};
 use crate::{
     board::add_box,
     details,
-    note::{bar, finish, inside, note_menu, paper},
+    note::{bar, blank, finish, inside, note_menu, paper},
     rows::{Ink, draft_row, task_row},
     skin::Dress,
     stats, styling, when,
@@ -83,6 +83,9 @@ pub fn plan(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink) 
             }
             ui.add_space(6.0);
             pick(ui, world, win, dress, ink, today);
+            if sheet {
+                blank(ui, world, win);
+            }
         });
     let done = world.data.done_days();
     let totals = stats::add_up(&done, when::date(today));

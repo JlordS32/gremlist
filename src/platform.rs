@@ -19,10 +19,13 @@ mod imp {
 
     use windows_sys::{
         Win32::{
-            Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+            Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
             Graphics::Dwm::{
                 DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE,
                 DWMWCP_DONOTROUND, DwmSetWindowAttribute,
+            },
+            Graphics::Gdi::{
+                GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint,
             },
             Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY},
             System::Registry::{
@@ -110,6 +113,27 @@ mod imp {
             ]
             .map(|metric| GetSystemMetrics(metric) as f32 / scale);
             (w > 0.0).then_some([x, y, w, h])
+        }
+    }
+
+    pub fn on_desk(x: f32, y: f32) -> bool {
+        let Some(scale) = scale() else {
+            return false;
+        };
+        let point = POINT {
+            x: (x * scale) as i32,
+            y: (y * scale) as i32,
+        };
+        unsafe {
+            let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONULL);
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = size_of::<MONITORINFO>() as u32;
+            let desk = &raw mut info;
+            !monitor.is_null() && GetMonitorInfoW(monitor, desk) != 0 && {
+                let work = info.rcWork;
+                (work.left..=work.right).contains(&point.x)
+                    && (work.top..=work.bottom).contains(&point.y)
+            }
         }
     }
 
@@ -225,7 +249,11 @@ mod imp {
     }
 
     pub fn screen() -> Option<[f32; 4]> {
-        None
+        Some([0.0, 0.0, 1600.0, 860.0])
+    }
+
+    pub fn on_desk(x: f32, y: f32) -> bool {
+        (0.0..=1600.0).contains(&x) && (0.0..=860.0).contains(&y)
     }
 
     pub fn remove_frames() {}
@@ -239,7 +267,7 @@ mod imp {
     }
 
     pub fn main_screen() -> Option<[f32; 2]> {
-        None
+        Some([1600.0, 860.0])
     }
 }
 

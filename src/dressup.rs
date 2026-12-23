@@ -14,7 +14,7 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let ink = dress.palette.panel_ink;
     let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
     egui::ScrollArea::vertical()
-        .id_salt("dress up")
+        .id_salt(("looks", world.looks_opened))
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 10.0);
@@ -41,7 +41,9 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 if chip(ui, dress, Some(Icon::Note), "Use on everything", soft) {
                     world.dress_everything(&look, ui.input(|i| i.time));
                 }
-                if chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft) {
+                if look != Look::of(&look.theme)
+                    && chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft)
+                {
                     look = Look::of(&look.theme);
                 }
                 if target == Target::NewNotes {
@@ -449,32 +451,42 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
     let spec = &world.skins.theme(&look.theme).spec;
     let (theme, font) = (look.theme.clone(), spec.font.clone());
     let before = (look.critter.clone(), look.drift.clone());
-    let creatures = offering(world, &themes, Part::Critter);
+    let creatures = offering(world, &themes, Part::Critter, &theme, &mut look.critter);
     pick(ui, dress, "Creature", &creatures, &theme, &mut look.critter);
     pick(ui, dress, "Tick boxes", &themes, &theme, &mut look.tick);
-    let bits = offering(world, &themes, Part::Drift);
+    let bits = offering(world, &themes, Part::Drift, &theme, &mut look.drift);
     pick(ui, dress, "Floating bits", &bits, &theme, &mut look.drift);
     if target == Target::Board {
         pick(ui, dress, "Scenery", &themes, &theme, &mut look.scene);
     }
     pick(ui, dress, "Lettering", &fonts, &font, &mut look.font);
-    let brought_in_movement = (look.critter.clone(), look.drift.clone()) != before;
-    if brought_in_movement && spec_is_smooth(world, &theme) && look.weird == 0 {
+    let has = |id: &Option<String>, part: Part| {
+        id.as_ref()
+            .is_some_and(|id| world.skins.theme(id).art.contains_key(&part))
+    };
+    let came_alive = (look.critter != before.0 && has(&look.critter, Part::Critter))
+        || (look.drift != before.1 && has(&look.drift, Part::Drift));
+    if came_alive && spec_is_smooth(world, &theme) && look.weird == 0 {
         look.weird = Look::of("plain").weird;
     }
 }
 
-fn offering(world: &World, all: &[(String, String)], part: Part) -> Vec<(String, String)> {
-    all.iter()
-        .map(|(id, name)| {
-            let theme = world.skins.theme(id);
-            let name = if theme.art.contains_key(&part) {
-                name.clone()
-            } else {
-                format!("{name} (none)")
-            };
-            (id.clone(), name)
-        })
+fn offering(
+    world: &World,
+    all: &[(String, String)],
+    part: Part,
+    usual: &str,
+    choice: &mut Option<String>,
+) -> Vec<(String, String)> {
+    let has = |id: &str| world.skins.theme(id).art.contains_key(&part);
+    let bare = all.iter().map(|(id, _)| id.as_str()).find(|id| !has(id));
+    let none = if has(usual) { bare } else { Some(usual) };
+    if choice.as_deref().is_some_and(|id| !has(id)) {
+        *choice = none.filter(|id| *id != usual).map(str::to_owned);
+    }
+    none.map(|id| (id.to_owned(), "None".to_owned()))
+        .into_iter()
+        .chain(all.iter().filter(|(id, _)| has(id)).cloned())
         .collect()
 }
 
@@ -598,9 +610,6 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
                     .step_by(0.05)
                     .custom_formatter(share),
             );
-            if pixels {
-                row(ui, "Pixel size", egui::Slider::new(&mut look.pixel, 2..=5));
-            }
             row(
                 ui,
                 "Text size",
@@ -626,6 +635,11 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
                 }
             });
             ui.end_row();
+            if pixels {
+                label(ui, dress, "Pixel size", 0.95, ink);
+                ui.add(egui::Slider::new(&mut look.pixel, 2..=5));
+                ui.end_row();
+            }
         });
 }
 
