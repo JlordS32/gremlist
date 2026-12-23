@@ -189,6 +189,13 @@ pub struct Dress {
 }
 
 impl Dress {
+    pub fn smaller(&self, scale: f32) -> Self {
+        Self {
+            font_size: self.font_size * scale,
+            ..self.clone()
+        }
+    }
+
     pub fn font(&self, scale: f32) -> FontId {
         FontId::new(
             (self.font_size * self.look.text * scale).round(),

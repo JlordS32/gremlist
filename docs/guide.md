@@ -59,7 +59,7 @@ Click the small line under a task, or the three dots that show when you point at
 
 ### Reminders
 
-When a task is due, its note opens, stays on top, shakes and plays a sound, and its creature turns red. A day without a time rings at 9 am. It does not take over your keyboard. The bar in the note has four answers: Done, 10 min to be told again, Tomorrow to move it, and OK to stop the fuss and leave the task as it is.
+When a task is due, its note opens, stays on top, shakes and plays a sound, and its creature turns red. A day without a time rings at 9 am. It does not take over your keyboard. The bar in the note has four answers: Done, 10 min to be told again, 1 day to move it to tomorrow, and the cross to stop the fuss and leave the task as it is.
 
 A reminder missed while Gremlist was off rings when it starts.
 

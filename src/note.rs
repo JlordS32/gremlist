@@ -8,7 +8,7 @@ use crate::{
     styling,
     when::{self, Due},
     widgets::{
-        Button, Icon, button, drag_window, icon_at, icon_size, label, on, one_line, pill,
+        Button, Icon, button, drag_window, icon_at, icon_for, icon_size, label, on, one_line, pill,
         resize_window, wear,
     },
     world::{Page, Target, Win, World, dice, now},
@@ -202,19 +202,31 @@ fn alarm(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) {
     let room = ui.available_width();
     let words = due.map_or(String::new(), |due| due.say(today));
     let top = ui.cursor().min;
-    let big = one_line(ui, &text, dress.font(1.05), ink, room - 20.0);
+    let cross = icon_size(ui, dress);
+    let big = one_line(ui, &text, dress.font(1.05), ink, room - 20.0 - cross);
     let small = one_line(ui, &words, dress.font(0.85), ink, room - 20.0);
-    let names = ["Done", "10 min", "Tomorrow", "OK"];
+    let names = ["Done", "10 min", "1 day"];
+    let total = |dress: &Dress| -> f32 {
+        let wide = |name| one_line(ui, name, dress.font(0.95), ink, room).size().x + 25.0;
+        names.map(wide).iter().sum()
+    };
+    let tight = total(dress) > room - 14.0;
+    let snug = if tight {
+        dress.smaller(0.84)
+    } else {
+        dress.clone()
+    };
+    let keys = &snug;
     let mut rows = 1.0;
     let mut across = 0.0;
     for name in names {
-        let wide = one_line(ui, name, dress.font(0.95), ink, room).size().x + 25.0;
+        let wide = one_line(ui, name, keys.font(0.95), ink, room).size().x + 25.0;
         across += wide;
         if across > room - 14.0 {
             (rows, across) = (rows + 1.0, wide);
         }
     }
-    let step = (dress.font(0.95).size + 19.0) * rows - 5.0;
+    let step = (keys.font(0.95).size + 19.0) * rows - 5.0;
     let inner = big.size().y + small.size().y;
     let block = Rect::from_min_size(top, egui::vec2(room - 4.0, inner + step + 24.0));
     dress.block(ui.painter(), block, dress.px, fill);
@@ -236,8 +248,10 @@ fn alarm(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) {
         back: fill,
     };
     child.spacing_mut().item_spacing = egui::vec2(5.0, 5.0);
-    let mut press = |name| pill(&mut child, dress, &colors, None, name, false);
-    let [done, later, tomorrow, seen] = names.map(&mut press);
+    let mut press = |name| pill(&mut child, keys, &colors, None, name, false);
+    let [done, later, tomorrow] = names.map(&mut press);
+    let corner = pos2(block.right() - cross * 0.6, block.top() + cross * 0.6);
+    let seen = icon_for(ui, dress, 1, Icon::Close, corner, ink, "Leave it as it is").clicked();
     if done {
         world.tick(win, task, block.center(), dress, time);
     }

@@ -313,6 +313,26 @@ pub fn wear(ui: &mut Ui, dress: &Dress, ink: Color32, paper: Color32) {
     style.spacing.item_spacing = vec2(6.0, 5.0);
 }
 
+pub fn tick_box(ui: &mut Ui, dress: &Dress, ink: &Ink, on: &mut bool, name: &str) {
+    ui.scope(|ui| {
+        let edge = Stroke::new(1.5, ink.back.lerp_to_gamma(ink.text, 0.65));
+        let states = &mut ui.style_mut().visuals.widgets;
+        (states.inactive.bg_stroke, states.hovered.bg_stroke) = (edge, edge);
+        if *on {
+            let accent = dress.palette.accent;
+            for state in [&mut states.inactive, &mut states.hovered] {
+                state.bg_fill = accent;
+                state.bg_stroke = Stroke::new(1.5, accent);
+                state.fg_stroke = Stroke::new(2.0, self::on(accent));
+            }
+        }
+        let words = egui::RichText::new(name)
+            .font(dress.font(1.0))
+            .color(ink.text);
+        ui.checkbox(on, words);
+    });
+}
+
 pub fn text_in(
     ui: &Ui,
     dress: &Dress,

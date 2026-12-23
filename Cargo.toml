@@ -1,6 +1,6 @@
 [package]
 name = "gremlist"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 license = "MIT"
 description = "A to-do list that lives on your desktop as unhinged pixel-art sticky notes"

@@ -10,6 +10,8 @@ Windows that open because of a reminder, or in the morning, are created inactive
 
 All windows share one `World` behind a lock. They all run on the same thread, so the lock is never contended.
 
+On Windows, `platform.rs::remove_frames` takes over the message that sets the size of the frame, so the whole window is paper. Without that, Windows adds a thin line on top and a square shadow around notes that are not square.
+
 Vertical sync is off on purpose. With it on, every open note would wait for the screen in turn. Redraws are paced by timers in `alive.rs::keep_moving` instead: about 9 a second when lively, none when a look is set to Still or has nothing that moves.
 
 ## Files

@@ -4,7 +4,7 @@ use crate::{
     platform,
     rows::Ink,
     skin::Dress,
-    widgets::{label, pill},
+    widgets::{label, pill, tick_box},
     world::World,
 };
 use eframe::egui::{Color32, Rect, Sense, vec2};
@@ -46,7 +46,7 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
 
             let settings = &mut world.data.settings;
             let toggle = |ui: &mut Ui, on: &mut bool, name: &str| {
-                ui.checkbox(on, egui::RichText::new(name).font(dress.font(1.0)));
+                tick_box(ui, dress, &ink, on, name);
             };
             toggle(ui, &mut settings.stay, "Stay awake when every window is closed");
             small(ui, "Needed for reminders and the shortcut. Gremlist waits by the clock, bottom right. Quit stops it.");
@@ -72,8 +72,7 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
 
 fn phone(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
     let on = &mut world.data.settings.phone;
-    let words = egui::RichText::new("Show my tasks on my phone").font(dress.font(1.0));
-    ui.checkbox(on, words);
+    tick_box(ui, dress, ink, on, "Show my tasks on my phone");
     if !*on {
         label(
             ui,

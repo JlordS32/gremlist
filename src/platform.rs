@@ -11,11 +11,15 @@ pub use crate::tray::Desk;
 
 #[cfg(windows)]
 mod imp {
-    use std::{env, ptr::null, sync::OnceLock};
+    use std::{
+        env,
+        ptr::{null, null_mut},
+        sync::OnceLock,
+    };
 
     use windows_sys::{
         Win32::{
-            Foundation::{HWND, LPARAM},
+            Foundation::{HWND, LPARAM, LRESULT, WPARAM},
             Graphics::Dwm::{
                 DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE,
                 DWMWCP_DONOTROUND, DwmSetWindowAttribute,
@@ -28,10 +32,13 @@ mod imp {
             System::Threading::GetCurrentThreadId,
             UI::{
                 HiDpi::GetDpiForSystem,
+                Shell::{DefSubclassProc, SetWindowSubclass},
                 WindowsAndMessaging::{
-                    EnumThreadWindows, GetSystemMetrics, MB_ICONERROR, MB_OK, MessageBoxW,
-                    SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN,
-                    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+                    EnumThreadWindows, GetSystemMetrics, IsZoomed, MB_ICONERROR, MB_OK,
+                    MessageBoxW, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN,
+                    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+                    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+                    WM_NCCALCSIZE,
                 },
             },
         },
@@ -114,7 +121,33 @@ mod imp {
         )
     }
 
+    unsafe extern "system" fn all_paper(
+        window: HWND,
+        message: u32,
+        whole: WPARAM,
+        size: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        unsafe {
+            if message == WM_NCCALCSIZE && whole != 0 && IsZoomed(window) == 0 {
+                return 0;
+            }
+            DefSubclassProc(window, message, whole, size)
+        }
+    }
+
     unsafe extern "system" fn remove_frame(window: HWND, _: LPARAM) -> i32 {
+        const ONLY_THE_FRAME: u32 = SWP_FRAMECHANGED
+            | SWP_NOACTIVATE
+            | SWP_NOMOVE
+            | SWP_NOOWNERZORDER
+            | SWP_NOSIZE
+            | SWP_NOZORDER;
+        unsafe {
+            SetWindowSubclass(window, Some(all_paper), 1, 0);
+            SetWindowPos(window, null_mut(), 0, 0, 0, 0, ONLY_THE_FRAME);
+        }
         for (attribute, value) in [
             (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND as u32),
             (DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE),
