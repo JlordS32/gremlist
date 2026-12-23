@@ -300,7 +300,7 @@ fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
             if choice(ui, Icon::Clock, sound) {
                 pomo.sound = !pomo.sound;
             }
-            if pomo.task.is_some() && choice(ui, Icon::Minus, "Stop timing this task") {
+            if pomo.task.is_some() && choice(ui, Icon::Minus, "Remove this task from the timer") {
                 pomo.task = None;
             }
             if choice(ui, Icon::Brush, "Change look") {

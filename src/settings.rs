@@ -82,9 +82,12 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
             toggle(
                 ui,
                 &mut settings.wild,
-                "Notes grow moss and teeth when ignored",
+                "Notes look neglected when you ignore them",
             );
-            small(ui, "Starts after 3 days. Ordinary looks only fade.");
+            small(
+                ui,
+                "After 3 days ordinary looks fade, and pixel looks grow moss and teeth.",
+            );
 
             part(ui, "Phone");
             phone(ui, world, dress, &ink);

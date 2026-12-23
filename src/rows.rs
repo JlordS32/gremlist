@@ -213,7 +213,7 @@ pub fn task_row(
         if spot(ui, slot, Icon::Bin, ink.text, "Delete") {
             world.delete_task(win, task, time);
         }
-        let tip = "Use the pomodoro timer on this";
+        let tip = "Start the timer on this";
         if !done && spot(ui, 1.0, Icon::Play, ink.text, tip) {
             world.focus_on(task);
         }
@@ -625,7 +625,12 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
         .on_hover_cursor(CursorIcon::PointingHand);
     dress.block(ui.painter(), rect, 2.0, accent);
     ui.painter().galley(rect.min + vec2(9.0, 5.0), galley, ink);
-    if response.clicked() {
+    let writing = ui.ctx().memory(|m| m.focused().is_some());
+    let asked = !writing
+        && ui
+            .ctx()
+            .input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::Z));
+    if response.clicked() || asked {
         world.undo();
     }
 }

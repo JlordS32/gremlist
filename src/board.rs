@@ -400,7 +400,13 @@ fn side_row(ui: &mut Ui, dress: &Dress, id: u64, item: Item) -> (bool, bool) {
     }
     let step = icon_size(ui, dress);
     let spot = pos2(rect.left() + step / 2.0 + 2.0, rect.center().y);
-    crate::widgets::paint_icon(ui, dress, item.icon, spot, ink);
+    let hidden = matches!(item.icon, Icon::Note) && item.open == Some(false);
+    let shade = if hidden {
+        ink.gamma_multiply(0.45)
+    } else {
+        ink
+    };
+    crate::widgets::paint_icon(ui, dress, item.icon, spot, shade);
     let start = rect.left() + step + 6.0;
     let mut toggled = false;
     let mut end = rect.right() - 8.0;
@@ -420,9 +426,10 @@ fn side_row(ui: &mut Ui, dress: &Dress, id: u64, item: Item) -> (bool, bool) {
         let at = pos2(end, rect.center().y - count.size().y / 2.0);
         ui.painter().galley(at, count, ink);
     }
-    let galley = one_line(ui, item.name, dress.font(1.0), ink, end - start - 6.0);
+    let shade = if hidden { ink.gamma_multiply(0.7) } else { ink };
+    let galley = one_line(ui, item.name, dress.font(1.0), shade, end - start - 6.0);
     let at = pos2(start, rect.center().y - galley.size().y / 2.0);
-    ui.painter().galley(at, galley, ink);
+    ui.painter().galley(at, galley, shade);
     (response.clicked() && !toggled, toggled)
 }
 

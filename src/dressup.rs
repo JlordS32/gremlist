@@ -3,7 +3,7 @@ use eframe::egui::{self, Color32, Painter, Rect, Ui, vec2};
 use crate::{
     alive::Walker,
     model::Look,
-    skin::{Dress, FONTS, Sheet},
+    skin::{Dress, FONTS, Sheet, shift},
     smooth,
     theme::Part,
     widgets::{Button, Icon, button, icon_at, icon_size, label, on, one_line, text_in},
@@ -41,7 +41,9 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                     .iter()
                     .any(|part| part.is_some());
                 let pixels = mixed || !world.skins.theme(&look.theme).spec.smooth;
-                sliders(ui, dress, &mut look, pixels);
+                let fresh = Look::of(&look.theme);
+                let accent = world.skins.dress(ui.ctx(), &fresh).palette.accent;
+                sliders(ui, dress, &mut look, pixels, accent);
                 mixing(ui, world, dress, &mut look, target);
             } else {
                 label(ui, dress, "Looks", 1.4, ink);
@@ -79,7 +81,7 @@ fn choices(ui: &mut Ui, world: &mut World, dress: &Dress, target: Target, look: 
     let ink = dress.palette.panel_ink;
     let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
     if world.tuning {
-        if tuned(look) && chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft) {
+        if tuned(look) && chip(ui, dress, Some(Icon::Back), "Reset fine-tuning", soft) {
             *look = Look::of(&look.theme);
         }
         return;
@@ -483,10 +485,25 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
     let spec = &world.skins.theme(&look.theme).spec;
     let (theme, font) = (look.theme.clone(), spec.font.clone());
     let before = (look.critter.clone(), look.drift.clone());
-    let creatures = offering(world, &themes, Part::Critter, &theme, &mut look.critter);
+    let creatures = offering(
+        world,
+        &themes,
+        Part::Critter,
+        "None",
+        &theme,
+        &mut look.critter,
+    );
     pick(ui, dress, "Creature", &creatures, &theme, &mut look.critter);
-    pick(ui, dress, "Tick boxes", &themes, &theme, &mut look.tick);
-    let bits = offering(world, &themes, Part::Drift, &theme, &mut look.drift);
+    let ticks = offering(
+        world,
+        &themes,
+        Part::Tick,
+        "Ordinary",
+        &theme,
+        &mut look.tick,
+    );
+    pick(ui, dress, "Tick boxes", &ticks, &theme, &mut look.tick);
+    let bits = offering(world, &themes, Part::Drift, "None", &theme, &mut look.drift);
     pick(
         ui,
         dress,
@@ -496,7 +513,8 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
         &mut look.drift,
     );
     if target == Target::Board {
-        pick(ui, dress, "Scenery", &themes, &theme, &mut look.scene);
+        let scenes = offering(world, &themes, Part::Sky, "None", &theme, &mut look.scene);
+        pick(ui, dress, "Scenery", &scenes, &theme, &mut look.scene);
     }
     pick(ui, dress, "Lettering", &fonts, &font, &mut look.font);
     let has = |id: &Option<String>, part: Part| {
@@ -514,6 +532,7 @@ fn offering(
     world: &World,
     all: &[(String, String)],
     part: Part,
+    bare_name: &str,
     usual: &str,
     choice: &mut Option<String>,
 ) -> Vec<(String, String)> {
@@ -523,7 +542,7 @@ fn offering(
     if choice.as_deref().is_some_and(|id| !has(id)) {
         *choice = none.filter(|id| *id != usual).map(str::to_owned);
     }
-    none.map(|id| (id.to_owned(), "None".to_owned()))
+    none.map(|id| (id.to_owned(), bare_name.to_owned()))
         .into_iter()
         .chain(all.iter().filter(|(id, _)| has(id)).cloned())
         .collect()
@@ -606,7 +625,7 @@ fn pick(
     }
 }
 
-fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
+fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool, accent: Color32) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
     label(ui, dress, "Size, movement and colour", 1.1, ink);
@@ -637,11 +656,9 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
                     ["Still", "Calm", "Lively", "Unhinged"][v.clamp(0.0, 3.0) as usize].into()
                 }),
             );
-            row(
-                ui,
-                "Change colours",
-                egui::Slider::new(&mut look.hue, 0..=350).step_by(10.0),
-            );
+            label(ui, dress, "Change colours", 0.95, ink);
+            rainbow(ui, look, accent, ink);
+            ui.end_row();
             row(
                 ui,
                 "Colour strength",
@@ -680,6 +697,36 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
                 ui.end_row();
             }
         });
+}
+
+fn rainbow(ui: &mut Ui, look: &mut Look, accent: Color32, ink: Color32) {
+    let (rect, response) = ui.allocate_exact_size(vec2(200.0, 20.0), egui::Sense::click_and_drag());
+    let wide = rect.width() / 36.0;
+    if let Some(at) = response.interact_pointer_pos() {
+        look.hue = ((at.x - rect.left()) / wide).clamp(0.0, 35.0) as i32 * 10;
+    }
+    for i in 0..36 {
+        let hue = i * 10;
+        let color = shift(
+            accent,
+            &Look {
+                hue,
+                ..look.clone()
+            },
+        );
+        let left = rect.left() + i as f32 * wide;
+        let chosen = look.hue / 10 == i;
+        let part =
+            Rect::from_x_y_ranges(left..=left + wide, rect.shrink2(vec2(0.0, 5.0)).y_range());
+        ui.painter().rect_filled(part, 0, color);
+        if chosen {
+            let edge = egui::Stroke::new(2.0, ink);
+            let mark = part.expand2(vec2(2.0, 4.0));
+            ui.painter()
+                .rect(mark, 2, color, edge, egui::StrokeKind::Inside);
+        }
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand);
 }
 
 fn wardrobe(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {

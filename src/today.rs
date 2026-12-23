@@ -172,7 +172,7 @@ fn pick(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, toda
         }
         if !movable.is_empty()
             && !picking
-            && pill(ui, dress, ink, None, "Move the rest to tomorrow", false)
+            && pill(ui, dress, ink, None, "Move unfinished to tomorrow", false)
         {
             let time = ui.input(|i| i.time);
             let tasks: Vec<_> = movable.iter().map(|(_, task)| *task).collect();

@@ -37,14 +37,22 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
             ui.set_width(ui.available_width() - 10.0);
             ui.horizontal_wrapped(|ui| {
                 leave = pill(ui, dress, ink, Some(Icon::Back), "Back", false);
-                if pill(ui, dress, ink, Some(Icon::Play), "Start the timer", false) {
+                let pomo = &mut world.data.pomodoro;
+                let timing = pomo.task == Some(task)
+                    && pomo.phase == crate::model::Phase::Focus
+                    && pomo.ends.is_some();
+                if timing {
+                    if pill(ui, dress, ink, Some(Icon::Pause), "Pause the timer", false) {
+                        pomo.toggle(stamp);
+                    }
+                } else if pill(ui, dress, ink, Some(Icon::Play), "Start the timer", false) {
                     world.focus_on(task);
                 }
             });
             ui.add_space(2.0);
             label(ui, dress, &item.text, 1.15, ink.text);
 
-            section(ui, dress, "Date and reminder", ink);
+            section(ui, dress, "Due date and reminder", ink);
             when_row(ui, world, win, dress, &mut item, ink, stamp);
             ui.horizontal_wrapped(|ui| {
                 let minute = item.due.and_then(|due| due.minute);

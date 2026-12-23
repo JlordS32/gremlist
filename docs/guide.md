@@ -83,7 +83,7 @@ Press Ctrl+Alt+N in any program. Type the task, press Enter, and carry on. It go
 The Today note shows the tasks you picked for today and everything due or late. It is a page in the dashboard and also a note you can put on the desktop, from that page or from a note's menu.
 
 - **Choose from my tasks** lists the rest. Click one to add it.
-- **Move the rest to tomorrow** moves what you picked and did not finish. Those tasks stand under Tomorrow until then.
+- **Move unfinished to tomorrow** moves what you picked and did not finish. Those tasks stand under Tomorrow until then.
 - The next day, unfinished ones ask: Today, Tomorrow or Let go.
 - A task typed here goes to Inbox and into today, unless you type another date.
 - The bottom line counts what you finished today and how many days in a row.
@@ -164,13 +164,13 @@ The page has these:
 - **Size, movement and colour** has text size, movement, colours, see-through, text colour and pixel size. Movement set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
 - **Mix parts from other looks** takes the creature, tick boxes, things floating by, scenery or lettering from another look.
 
-Undo fine-tuning shows once you changed something, and takes the look back to how it came.
+Reset fine-tuning shows once you changed something, and takes the look back to how it came.
 
 Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.
 
 ## Undo
 
-Deleting a task or a note, hiding finished tasks, Move the rest to tomorrow, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
+Deleting a task or a note, hiding finished tasks, Move unfinished to tomorrow, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window, or with Ctrl+Z when you are not typing. A deleted note's bar is in the dashboard.
 
 ## Where things are kept
 

@@ -434,22 +434,29 @@ impl World {
             .windows()
             .into_iter()
             .filter(|win| *win != own)
-            .filter_map(|win| self.place(win).and_then(|p| Some((p.pos?, p.size))))
+            .filter_map(|win| {
+                let weight = if win == Win::Board { 4.0 } else { 1.0 };
+                self.place(win).and_then(|p| Some((p.pos?, p.size, weight)))
+            })
             .collect();
-        let free = |[x, y]: [f32; 2]| {
+        let on_desk = |[x, y]: [f32; 2]| {
             let [right, bottom] = [x + size[0], y + size[1]];
-            let on_desk = [(x, y), (right, y), (x, bottom), (right, bottom)]
+            [(x, y), (right, y), (x, bottom), (right, bottom)]
                 .into_iter()
-                .all(|(x, y)| platform::on_desk(x, y));
-            on_desk
-                && taken.iter().all(|([a, b], [wide, tall])| {
-                    right + 8.0 <= *a
-                        || a + wide + 8.0 <= x
-                        || bottom + 8.0 <= *b
-                        || b + tall + 8.0 <= y
-                })
+                .all(|(x, y)| platform::on_desk(x, y))
         };
-        if free(want) {
+        let covered = |[x, y]: [f32; 2]| -> f32 {
+            let along = |from: f32, long: f32, other: f32, width: f32| {
+                ((from + long).min(other + width) - from.max(other) + 8.0).max(0.0)
+            };
+            taken
+                .iter()
+                .map(|([a, b], [wide, tall], weight)| {
+                    along(x, size[0], *a, *wide) * along(y, size[1], *b, *tall) * weight
+                })
+                .sum()
+        };
+        if on_desk(want) && covered(want) == 0.0 {
             return Some(want);
         }
         let [left, top, wide, tall] = platform::screen()?;
@@ -458,8 +465,10 @@ impl World {
         let far = |[x, y]: [f32; 2]| (x - want[0]).powi(2) + (y - want[1]).powi(2);
         across(wide)
             .flat_map(|x| across(tall).map(move |y| [left + x + 8.0, top + y + 8.0]))
-            .filter(|spot| free(*spot))
-            .min_by(|a, b| far(*a).total_cmp(&far(*b)))
+            .filter(|spot| on_desk(*spot))
+            .map(|spot| (covered(spot), far(spot), spot))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)))
+            .map(|(.., spot)| spot)
     }
 
     fn free_spot(&self, [mut x, mut y]: [f32; 2], step: f32) -> [f32; 2] {
@@ -915,7 +924,14 @@ fn first_run() -> Data {
     }
     if let Some([wide, tall]) = platform::main_screen() {
         let (note, board) = (Place::default().size, data.board_place.size);
-        let left = ((wide - note[0] - board[0] - 16.0) / 2.0).max(8.0);
+        let room = wide - note[0] - board[0] - 16.0;
+        let beside = note[0] + 32.0;
+        let left = if room / 2.0 < beside {
+            room - beside
+        } else {
+            room / 2.0
+        };
+        let left = left.max(8.0);
         let top = ((tall - board[1]) / 2.0).max(8.0);
         data.notes[0].place.pos = Some([left, top]);
         data.board_place.pos = Some([left + note[0] + 16.0, top]);
