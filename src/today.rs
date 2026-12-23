@@ -3,13 +3,14 @@ use std::cmp::Reverse;
 use eframe::egui::{self, Rect, Ui, pos2, vec2};
 
 use crate::{
+    board::add_box,
     details,
-    note::{finish, inside, paper},
+    note::{bar, finish, inside, note_menu, paper},
     rows::{Ink, draft_row, task_row},
     skin::Dress,
     stats, styling, when,
-    widgets::{Icon, icon_at, icon_for, icon_size, label, one_line, pill},
-    world::{INBOX, Page, Target, Win, World, now},
+    widgets::{Icon, icon_for, icon_size, label, one_line, pill},
+    world::{INBOX, Win, World, now},
 };
 
 pub fn show(ui: &mut Ui, world: &mut World) {
@@ -17,47 +18,25 @@ pub fn show(ui: &mut Ui, world: &mut World) {
     let look = world.data.today_look.clone();
     let dress = world.skins.dress(ui.ctx(), &look);
     let sheet = paper(ui, world, win, &dress);
-    let step = icon_size(ui, &dress);
-    let y = sheet.bar.center().y;
-    let bar_ink = dress.palette.bar_ink;
-    let at = |n: f32| pos2(sheet.bar.right() - step * (n + 0.5), y);
-    let on_top = world.data.today_place.on_top;
-    let left = pos2(sheet.bar.left() + step / 2.0, y);
-    let (pin_ink, tip) = if on_top {
-        (bar_ink, "Stop staying on top")
-    } else {
-        (bar_ink.gamma_multiply(0.45), "Stay on top")
-    };
-    if icon_at(ui, &dress, Icon::Pin, left, pin_ink, tip).clicked() {
-        world.data.today_place.on_top = !on_top;
-    }
-    if icon_at(ui, &dress, Icon::Close, at(0.0), bar_ink, "Put away").clicked() {
-        world.close(win);
-    }
-    if icon_at(ui, &dress, Icon::Board, at(1.0), bar_ink, "All my tasks").clicked() {
-        (world.page, world.filter) = (Page::Todo, None);
-        world.open(Win::Board);
-    }
-    if icon_at(ui, &dress, Icon::Brush, at(2.0), bar_ink, "Dress up").clicked() {
-        (world.page, world.target) = (Page::DressUp, Target::Today);
-        world.open(Win::Board);
-    }
+    let menu = bar(ui, world, win, &dress, &sheet);
     let mut body = inside(ui, &dress, sheet.body);
     let ink = Ink {
         text: dress.palette.ink,
         faint: dress.palette.faint,
         back: dress.palette.paper,
     };
-    if let Some(task) = world.live(win).details {
+    if menu {
+        note_menu(&mut body, world, win, &dress);
+    } else if let Some(task) = world.live(win).details {
         details::show(&mut body, world, win, &dress, task, &ink);
     } else {
-        plan(&mut body, world, &dress, &ink);
+        plan(&mut body, world, win, &dress, &ink);
     }
     finish(ui, world, win, &dress, &sheet);
 }
 
-fn plan(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
-    let win = Win::Today;
+pub fn plan(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink) {
+    let sheet = win == Win::Today;
     styling::keys(ui, world, win);
     let stamp = now();
     let today = when::day_of(stamp);
@@ -68,10 +47,16 @@ fn plan(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
         .max_height((area.height() - foot).max(20.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 4.0);
-            label(ui, dress, "Today", 1.25, ink.text);
-            let long = when::date(today).format("%A %-d %B").to_string();
-            label(ui, dress, &long, 0.85, ink.faint);
-            ui.add_space(2.0);
+            let inbox = world.data.notes.iter().find(|n| n.title.trim() == INBOX);
+            let inbox = inbox.map(|n| n.id);
+            if sheet {
+                label(ui, dress, "Today", 1.25, ink.text);
+                let long = when::date(today).format("%A %-d %B").to_string();
+                label(ui, dress, &long, 0.85, ink.faint);
+                ui.add_space(2.0);
+            } else {
+                add_box(ui, world, dress, ink, inbox);
+            }
             leftovers(ui, world, dress, ink, today);
 
             let mut mine: Vec<_> = tasks(world, |t| t.for_today(today))
@@ -86,15 +71,18 @@ fn plan(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
             for (.., note, task) in &mine {
                 task_row(ui, world, win, dress, *note, *task, ink);
             }
-            let inbox = world.data.notes.iter().find(|n| n.title.trim() == INBOX);
-            draft_row(ui, world, win, dress, inbox.map(|n| n.id), ink);
+            if sheet {
+                draft_row(ui, world, win, dress, inbox, ink, None);
+            } else if mine.is_empty() {
+                label(ui, dress, "Nothing planned for today yet.", 1.0, ink.faint);
+            }
             let open = tasks(world, |t| t.open() && t.for_today(today)).len();
             if open == 0 && !mine.is_empty() {
                 ui.add_space(4.0);
                 label(ui, dress, &dress.spec.words.done, 0.95, ink.faint);
             }
             ui.add_space(6.0);
-            pick(ui, world, dress, ink, today);
+            pick(ui, world, win, dress, ink, today);
         });
     let done = world.data.done_days();
     let totals = stats::add_up(&done, when::date(today));
@@ -162,8 +150,8 @@ fn line(ui: &mut Ui, dress: &Dress, text: &str, ink: &Ink) -> Rect {
     rect
 }
 
-fn pick(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, today: i32) {
-    let picking = world.live(Win::Today).picking;
+fn pick(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, today: i32) {
+    let picking = world.live(win).picking;
     let others = tasks(world, |t| {
         t.open() && !t.sleeping(today) && !t.for_today(today) && !t.left_over(today)
     });
@@ -171,15 +159,17 @@ fn pick(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, today: i32) {
     ui.horizontal_wrapped(|ui| {
         if !others.is_empty() {
             let words = if picking {
-                "Done picking"
+                "Done choosing"
             } else {
-                "Pick from my tasks"
+                "Choose from my tasks"
             };
             if pill(ui, dress, ink, None, words, picking) {
-                world.live(Win::Today).picking = !picking;
+                world.live(win).picking = !picking;
             }
         }
-        if !movable.is_empty() && !picking && pill(ui, dress, ink, None, "Rest to tomorrow", false)
+        if !movable.is_empty()
+            && !picking
+            && pill(ui, dress, ink, None, "Move the rest to tomorrow", false)
         {
             for (_, task) in &movable {
                 if let Some(item) = world.data.task_mut(*task) {

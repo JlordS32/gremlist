@@ -32,7 +32,7 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `stats.rs` | The Progress page |
 | `when.rs` | Dates, repeats, and reading them from typed words |
 | `details.rs` | The details of one task, and the line showing what was understood |
-| `today.rs`, `quick.rs`, `review.rs`, `settings.rs` | The Today note, quick add, the Review page, the Settings page |
+| `today.rs`, `quick.rs`, `review.rs`, `settings.rs` | The Today note, quick add, the week by week part of Progress, the Settings page |
 | `feral.rs` | Moss, web, teeth and fading on neglected notes |
 | `tray.rs` | Windows only: the tray icon and the shortcut |
 | `phone.rs`, `phone.html` | The small web server for the phone, and the page it serves |
@@ -97,7 +97,7 @@ A saved look with no theme or movement written down reads as Plain and Lively, t
 
 ## Checking it on real Windows
 
-Every push runs the tests on a GitHub Windows machine, then `scripts/screenshots.ps1` starts Gremlist there with the made-up notes in `scripts/sample.json`, takes pictures, lists its windows and measures its processor use. The pictures are in the run's `screenshots` file. That machine has no graphics card, so the script puts [Mesa](https://github.com/pal1000/mesa-dist-win) beside the program. People using Gremlist never need that.
+The Release workflow runs for every version tag, and by hand from the Actions page. It runs the tests on a GitHub Windows machine, then `scripts/screenshots.ps1` starts Gremlist there with the made-up notes in `scripts/sample.json`, takes pictures, lists its windows and measures its processor use. The pictures are in the run's `screenshots` file. That machine has no graphics card, so the script puts [Mesa](https://github.com/pal1000/mesa-dist-win) beside the program. People using Gremlist never need that.
 
 ## Releases
 

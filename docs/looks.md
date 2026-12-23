@@ -19,7 +19,7 @@ A strip is one PNG holding equal-width frames side by side.
 | `sky.png` | The dashboard background. Repeats in both directions, so it must be seamless. |
 | `horizon.png` | A strip of scenery along the bottom of the dashboard. Repeats sideways, so it must be seamless. Transparent above the scenery. |
 
-`art/icons.png` is shared by every look: white 9 x 9 icons in this order: plus, menu (three dots), close, bin, dress up (paint brush), dashboard (four squares), back arrow, dice, pin, note, clock, play, pause, skip, minus, resize corner (not used yet). The app tints them.
+`art/icons.png` is shared by every look: white 9 x 9 icons in this order: plus, menu (three dots), close, bin, change look (paint brush), dashboard (four squares), back arrow, dice, pin, note, clock, play, pause, skip, minus, sun, gear, search, chart. The app tints them.
 
 ## Smooth looks
 
@@ -44,7 +44,7 @@ Two extra colours are read by smooth looks: `strip` for the bar at the top of a 
 
 ## Looks you win
 
-`"unlock": 25` in `theme.json` keeps a look locked until that many tasks have been finished. Until then Dress up shows its shape in one colour with how many are left to go. Leave it out and the look is open from the start. Four built-in looks use it: `bog-witch` (10), `space-cow` (25), `mimic` (50) and `elder-duck` (100).
+`"unlock": 25` in `theme.json` keeps a look locked until that many tasks have been finished. Until then the Looks page shows its shape in one colour with how many are left to go. Leave it out and the look is open from the start. Four built-in looks use it: `bog-witch` (10), `space-cow` (25), `mimic` (50) and `elder-duck` (100).
 
 ## Feral art
 

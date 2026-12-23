@@ -120,7 +120,9 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
         ui.add_space(8.0);
     }
     timed(ui, world, dress, &ink);
-    waiting(ui, world, dress, &ink, today);
+    if world.weeks_back == 0 {
+        waiting(ui, world, dress, &ink, today);
+    }
 }
 
 fn row(ui: &mut Ui, dress: &Dress, text: &str, meta: &str, ink: &Ink) -> egui::Response {
@@ -179,7 +181,7 @@ fn waiting(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, today: i32)
     label(
         ui,
         dress,
-        "Still waiting. Do it, move it or bin it",
+        "Late, or waiting for a week or more. Click one to change it",
         0.95,
         ink.text,
     );
@@ -198,8 +200,8 @@ fn waiting(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, today: i32)
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Open this task");
         if open.clicked() {
+            world.go(crate::world::Page::Todo, None);
             world.live(crate::world::Win::Board).details = Some(task);
-            world.page = crate::world::Page::Todo;
         }
     }
 }

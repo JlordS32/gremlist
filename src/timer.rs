@@ -296,11 +296,11 @@ fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
             if choice(ui, Icon::Clock, sound) {
                 pomo.sound = !pomo.sound;
             }
-            if pomo.task.is_some() && choice(ui, Icon::Minus, "Let go of the task") {
+            if pomo.task.is_some() && choice(ui, Icon::Minus, "Stop timing this task") {
                 pomo.task = None;
             }
-            if choice(ui, Icon::Brush, "Dress up") {
-                world.page = Page::DressUp;
+            if choice(ui, Icon::Brush, "Change look") {
+                world.go(Page::Looks, None);
                 world.target = Target::Pomodoro;
                 world.open(Win::Board);
                 world.live(Win::Pomodoro).menu = false;

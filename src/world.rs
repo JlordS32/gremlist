@@ -39,10 +39,10 @@ impl Win {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Todo,
+    Today,
     Done,
     Progress,
-    Review,
-    DressUp,
+    Looks,
     Settings,
 }
 
@@ -86,6 +86,7 @@ pub struct Live {
     pub focus: Option<(u64, usize)>,
     pub editing: Option<u64>,
     pub focus_draft: bool,
+    pub focus_title: bool,
     pub ticked: HashMap<u64, f64>,
     pub sparks: Vec<Spark>,
     pub cheer: Option<(f64, String)>,
@@ -127,6 +128,8 @@ pub struct World {
     pub quick_note: Option<u64>,
     pub search: String,
     pub weeks_back: u32,
+    pub by_week: bool,
+    pub tuning: bool,
     pub rang: Vec<Win>,
     pub tray: bool,
     pub shortcut_taken: bool,
@@ -136,6 +139,7 @@ pub struct World {
 }
 
 pub const INBOX: &str = "Inbox";
+const WELCOME: &str = "Your sticky notes are separate windows. Put them anywhere on your desktop. This window lists the tasks from all of them. In any program, Ctrl+Alt+N adds a task.";
 
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -167,7 +171,10 @@ impl World {
         let mut notice = None;
         let mut data = match loaded {
             Loaded::Notes(data) => data,
-            Loaded::FirstTime => first_run(),
+            Loaded::FirstTime => {
+                notice = Some(WELCOME.to_owned());
+                first_run()
+            }
             Loaded::Recovered(Some(data)) => {
                 notice = Some(
                     "Your notes file was damaged, so this is the last backup. The damaged file was kept."
@@ -211,6 +218,8 @@ impl World {
             quick_note: None,
             search: String::new(),
             weeks_back: 0,
+            by_week: false,
+            tuning: false,
             rang: Vec::new(),
             tray: false,
             shortcut_taken: false,
@@ -340,6 +349,22 @@ impl World {
         }
     }
 
+    pub fn toggle(&mut self, win: Win) {
+        if self.place(win).is_some_and(|place| place.open) {
+            self.close(win);
+        } else {
+            self.open(win);
+        }
+    }
+
+    pub fn go(&mut self, page: Page, filter: Option<u64>) {
+        self.keep_draft(Win::Board);
+        self.page = page;
+        self.filter = filter;
+        self.search.clear();
+        self.live(Win::Board).details = None;
+    }
+
     pub fn new_note(&mut self, from: Win) {
         let near = self.place(from).map(|p| (p.pos, p.size));
         let step = 34.0;
@@ -347,7 +372,7 @@ impl World {
             (Win::Board, Some((Some([x, y]), size))) => {
                 let open = self.data.notes.iter().filter(|n| n.place.open).count() as f32;
                 Some([
-                    x + size[0] - 120.0 + step * (open % 6.0),
+                    x + size[0] + 16.0 + step * (open % 6.0),
                     y + 60.0 + step * (open % 6.0),
                 ])
             }
@@ -361,7 +386,7 @@ impl World {
             self.data.new_look.clone()
         };
         let id = self.data.add_note(look, pos);
-        self.live(Win::Note(id)).focus_draft = true;
+        self.live(Win::Note(id)).focus_title = true;
         self.raise = Some(Win::Note(id));
     }
 
@@ -396,7 +421,8 @@ impl World {
         let lines = full_lines(text, marks);
         if !lines.is_empty() {
             let literal = std::mem::take(&mut self.live(win).literal);
-            self.write_down(note, lines, literal, win == Win::Today);
+            let for_today = win == Win::Today || (win == Win::Board && self.page == Page::Today);
+            self.write_down(note, lines, literal, for_today);
         }
     }
 
@@ -433,7 +459,7 @@ impl World {
             let added = self.data.add_line(note, None, line, stamp);
             if let Some(task) = added.and_then(|id| self.data.task_mut(id)) {
                 task.follow(&plan, stamp);
-                task.today = for_today.then_some(today);
+                task.today = (for_today && plan.due.is_none()).then_some(today);
             }
         }
     }
@@ -782,11 +808,19 @@ fn first_run() -> Data {
         note.title = "Start here".into();
     }
     for text in [
-        "Tick me",
-        "Press + for another sticky note",
-        "Press the three dots, then Dress up",
+        "Click the box to finish this",
+        "Type below to add one, like: call Sam friday 3pm",
+        "Click the dots beside a task for dates and reminders",
+        "Press + at the top for another note",
     ] {
         data.add_task(note, None, text, stamp);
+    }
+    if let Some([wide, tall]) = platform::main_screen() {
+        let (note, board) = (Place::default().size, data.board_place.size);
+        let left = ((wide - note[0] - board[0] - 16.0) / 2.0).max(8.0);
+        let top = ((tall - board[1]) / 2.0).max(8.0);
+        data.notes[0].place.pos = Some([left, top]);
+        data.board_place.pos = Some([left + note[0] + 16.0, top]);
     }
     data
 }

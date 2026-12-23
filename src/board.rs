@@ -11,12 +11,12 @@ use crate::{
     stats::{self, day},
     styling,
     timer::clock,
-    when,
+    today, when,
     widgets::{
         Button, Icon, button, drag_window, icon_at, icon_for, icon_size, label, on, one_line, pill,
         resize_window, text_in, wear,
     },
-    world::{INBOX, Page, Win, World, now},
+    world::{INBOX, Page, Target, Win, World, now},
 };
 
 pub fn show(ui: &mut Ui, world: &mut World) {
@@ -67,10 +67,6 @@ pub fn show(ui: &mut Ui, world: &mut World) {
         ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
     }
 
-    if icon_at(ui, &dress, Icon::Gear, at(2.0), palette.sky_ink, "Settings").clicked() {
-        world.page = Page::Settings;
-    }
-
     let area = Rect::from_min_max(
         pos2(screen.left() + 14.0, top.bottom() + 2.0),
         screen.max - vec2(14.0, floor_room(&dress)),
@@ -98,7 +94,7 @@ pub fn show(ui: &mut Ui, world: &mut World) {
     let mut right = inner(ui, main, "main");
     warnings(&mut right, world, &dress);
     match world.page {
-        Page::DressUp => dressup::show(&mut right, world, &dress),
+        Page::Looks => dressup::show(&mut right, world, &dress),
         Page::Settings => settings::show(&mut right, world, &dress),
         page => tasks(&mut right, world, &dress, page),
     }
@@ -153,7 +149,10 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
             .show(ui, |ui| label(ui, dress, text, 0.9, on(accent)));
     };
     if let Some(trouble) = &world.trouble {
-        warning(ui, &format!("{trouble}. Press Quit twice to leave anyway."));
+        warning(
+            ui,
+            &format!("{trouble}. To leave anyway, press Quit twice in Settings."),
+        );
     }
     if let Some((id, names)) = world.news.clone() {
         let looks = if names.contains(" and ") {
@@ -173,7 +172,7 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 if let Some(slot) = world.target_look(target) {
                     *slot = crate::model::Look::of(&id);
                 }
-                world.page = Page::DressUp;
+                world.go(Page::Looks, None);
                 world.news = None;
             }
             if pill(ui, dress, &ink, None, "Later", false) {
@@ -201,6 +200,7 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
         {
             world.notice = None;
         }
+        ui.add_space(6.0);
     }
 }
 
@@ -253,59 +253,12 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let panel = dress.palette.panel;
     let accent = dress.palette.accent;
     let soft = panel.lerp_to_gamma(ink, 0.12);
-    let foot = 3.0 * (dress.font(0.95).size + 14.0 + 5.0) + 26.0;
-
-    let total: usize = world.data.notes.iter().map(crate::model::Note::left).sum();
-    let elsewhere = matches!(world.page, Page::DressUp | Page::Settings);
-    let everything = world.filter.is_none() && !elsewhere;
-    if side_row(ui, dress, 0, "Everything", total, everything, None).0 {
-        world.filter = None;
-        world.live(Win::Board).details = None;
-        if elsewhere {
-            world.page = Page::Todo;
-        }
-    }
-    let today = when::day_of(now());
-    let tasks = world.data.notes.iter().flat_map(|n| &n.tasks);
-    let for_today = tasks.filter(|t| t.open() && t.for_today(today)).count();
-    let shown = world.data.today_place.open;
-    let (picked, toggled) = side_row(ui, dress, u64::MAX, "Today", for_today, false, Some(shown));
-    if toggled && shown {
-        world.close(Win::Today);
-    } else if picked || toggled {
-        world.open(Win::Today);
-    }
-    let list: Vec<_> = world
-        .data
-        .notes
-        .iter()
-        .map(|n| (n.id, n.name(), n.left(), n.place.open))
-        .collect();
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .id_salt("notes")
-        .max_height((ui.available_height() - foot).max(60.0))
-        .show(ui, |ui| {
-            for (id, name, left, open) in list {
-                let chosen = world.filter == Some(id) && !elsewhere;
-                let (picked, toggled) = side_row(ui, dress, id, &name, left, chosen, Some(open));
-                if toggled {
-                    if open {
-                        world.close(Win::Note(id));
-                    } else {
-                        world.open(Win::Note(id));
-                    }
-                }
-                if picked {
-                    world.filter = Some(id);
-                    world.live(Win::Board).details = None;
-                    if elsewhere {
-                        world.page = Page::Todo;
-                    }
-                }
-            }
-        });
-    let choice = |ui: &mut Ui, icon, text: &str, fill: Color32, ink: Color32| {
+    let inks = Ink {
+        text: ink,
+        faint: panel.lerp_to_gamma(ink, 0.6),
+        back: panel,
+    };
+    let choice = |ui: &mut Ui, icon, text: &str, fill: Color32, ink: Color32, tip: &str| {
         button(
             ui,
             dress,
@@ -317,102 +270,200 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 wide: true,
             },
         )
+        .on_hover_text(tip)
         .clicked()
     };
-    if choice(ui, Icon::Plus, "New note", accent, on(accent)) {
+    let tip = "Opens a new sticky note on your desktop";
+    if choice(ui, Icon::Plus, "New note", accent, on(accent), tip) {
         world.new_note(Win::Board);
     }
+    search(ui, world, dress, &inks);
+    ui.add_space(4.0);
+
+    let searching = !world.search.trim().is_empty();
+    let listing = matches!(world.page, Page::Todo | Page::Done) && !searching;
+    let total: usize = world.data.notes.iter().map(crate::model::Note::left).sum();
+    let all = Item {
+        icon: Icon::Board,
+        name: "All tasks",
+        count: Some(total),
+        chosen: listing && world.filter.is_none(),
+        open: None,
+    };
+    if side_row(ui, dress, 0, all).0 {
+        world.go(Page::Todo, None);
+    }
+    let today = when::day_of(now());
+    let tasks = world.data.notes.iter().flat_map(|n| &n.tasks);
+    let for_today = tasks.filter(|t| t.open() && t.for_today(today)).count();
+    let day = Item {
+        icon: Icon::Sun,
+        name: "Today",
+        count: Some(for_today),
+        chosen: world.page == Page::Today && !searching,
+        open: Some(world.data.today_place.open),
+    };
+    let (picked, toggled) = side_row(ui, dress, 1, day);
+    if toggled {
+        world.toggle(Win::Today);
+    } else if picked {
+        world.go(Page::Today, None);
+    }
+
+    let list: Vec<_> = world
+        .data
+        .notes
+        .iter()
+        .map(|n| (n.id, n.name(), n.left(), n.place.open))
+        .collect();
+    ui.add_space(6.0);
+    label(ui, dress, "Notes", 0.85, inks.faint);
+    let row = (dress.font(1.0).size + 12.0).round() + 5.0;
+    let foot = 3.0 * row + dress.font(0.95).size + 14.0 + 5.0 + 22.0;
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .id_salt("notes")
+        .max_height((ui.available_height() - foot).max(60.0))
+        .show(ui, |ui| {
+            for (id, name, left, open) in list {
+                let note = Item {
+                    icon: Icon::Note,
+                    name: &name,
+                    count: Some(left),
+                    chosen: listing && world.filter == Some(id),
+                    open: Some(open),
+                };
+                let (picked, toggled) = side_row(ui, dress, id + 10, note);
+                if toggled {
+                    world.toggle(Win::Note(id));
+                } else if picked {
+                    world.go(Page::Todo, Some(id));
+                }
+            }
+        });
+    ui.add_space(4.0);
+    for (i, (page, icon, name)) in [
+        (Page::Progress, Icon::Chart, "Progress"),
+        (Page::Looks, Icon::Brush, "Looks"),
+        (Page::Settings, Icon::Gear, "Settings"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let item = Item {
+            icon,
+            name,
+            count: None,
+            chosen: world.page == page && !searching,
+            open: None,
+        };
+        if side_row(ui, dress, 2 + i as u64, item).0 {
+            world.go(page, None);
+        }
+    }
+    ui.add_space(6.0);
     let pomo = &world.data.pomodoro;
     let text = match pomo.ends {
         Some(_) => clock(pomo.left_at(now())),
-        None => "Pomodoro".into(),
+        None => "Pomodoro timer".into(),
     };
-    if choice(ui, Icon::Clock, &text, soft, ink) {
+    let tip = "Opens the timer on your desktop";
+    if choice(ui, Icon::Clock, &text, soft, ink, tip) {
         world.open(Win::Pomodoro);
     }
-    let dressing = world.page == Page::DressUp;
-    if choice(
-        ui,
-        Icon::Brush,
-        "Dress up",
-        if dressing {
-            soft.lerp_to_gamma(ink, if dress.smooth { 0.1 } else { 0.25 })
-        } else {
-            soft
-        },
-        ink,
-    ) {
-        world.page = if dressing { Page::Todo } else { Page::DressUp };
-    }
-    ui.horizontal(|ui| {
-        let link = |ui: &mut Ui, text: &str| {
-            let words = egui::RichText::new(text).font(dress.font(0.85)).underline();
-            ui.add(egui::Label::new(words).sense(egui::Sense::click()))
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .clicked()
-        };
-        if link(ui, "Settings") {
-            world.page = if world.page == Page::Settings {
-                Page::Todo
-            } else {
-                Page::Settings
-            };
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if link(ui, "Quit") {
-                world.quit = true;
-            }
-        });
-    });
 }
 
-fn side_row(
-    ui: &mut Ui,
-    dress: &Dress,
-    id: u64,
-    name: &str,
-    left: usize,
+struct Item<'a> {
+    icon: Icon,
+    name: &'a str,
+    count: Option<usize>,
     chosen: bool,
     open: Option<bool>,
-) -> (bool, bool) {
+}
+
+fn side_row(ui: &mut Ui, dress: &Dress, id: u64, item: Item) -> (bool, bool) {
     let ink = dress.palette.panel_ink;
     let tall = (dress.font(1.0).size + 12.0).round();
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), tall), egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-    if chosen || response.hovered() {
-        let strength = if chosen { 0.2 } else { 0.1 };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, item.name));
+    let hovered = ui.rect_contains_pointer(rect);
+    if item.chosen || hovered {
+        let strength = if item.chosen { 0.2 } else { 0.1 };
         dress.block(ui.painter(), rect, 2.0, ink.gamma_multiply(strength));
     }
     let step = icon_size(ui, dress);
+    let spot = pos2(rect.left() + step / 2.0 + 2.0, rect.center().y);
+    crate::widgets::paint_icon(ui, dress, item.icon, spot, ink);
+    let start = rect.left() + step + 6.0;
     let mut toggled = false;
-    let mut start = rect.left() + 8.0;
-    if let Some(open) = open {
-        let color = if open { ink } else { ink.gamma_multiply(0.35) };
-        let tip = if open {
-            "Put this note away"
+    let mut end = rect.right() - 8.0;
+    if let (true, Some(open)) = (hovered, item.open) {
+        let (icon, tip) = if open {
+            (Icon::Minus, "Hide it from the desktop")
         } else {
-            "Put this note on the desktop"
+            (Icon::Pin, "Show it on the desktop")
         };
-        let spot = pos2(rect.left() + step / 2.0 + 2.0, rect.center().y);
-        toggled = icon_for(ui, dress, id, Icon::Note, spot, color, tip).clicked();
-        start = rect.left() + step + 6.0;
+        let spot = pos2(rect.right() - step / 2.0 - 2.0, rect.center().y);
+        toggled = icon_for(ui, dress, id, icon, spot, ink, tip).clicked();
+        end = rect.right() - step - 4.0;
+    } else if let Some(count) = item.count {
+        let faint = ink.gamma_multiply(0.75);
+        let count = one_line(ui, &count.to_string(), dress.font(0.9), faint, 60.0);
+        end -= count.size().x;
+        let at = pos2(end, rect.center().y - count.size().y / 2.0);
+        ui.painter().galley(at, count, ink);
     }
-    let count = one_line(
-        ui,
-        &left.to_string(),
-        dress.font(0.9),
-        ink.gamma_multiply(0.75),
-        60.0,
-    );
-    let end = rect.right() - 8.0 - count.size().x;
-    let galley = one_line(ui, name, dress.font(1.0), ink, end - start - 6.0);
-    let y = |height: f32| rect.center().y - height / 2.0;
-    ui.painter()
-        .galley(pos2(end, y(count.size().y)), count, ink);
-    ui.painter()
-        .galley(pos2(start, y(galley.size().y)), galley, ink);
+    let galley = one_line(ui, item.name, dress.font(1.0), ink, end - start - 6.0);
+    let at = pos2(start, rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, ink);
     (response.clicked() && !toggled, toggled)
+}
+
+fn search(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
+    let tall = dress.font(0.95).size + 14.0;
+    let size = vec2(ui.available_width(), tall);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    dress.block(ui.painter(), rect, 2.0, ink.text.gamma_multiply(0.08));
+    let step = icon_size(ui, dress);
+    let lens = pos2(rect.left() + step / 2.0 + 2.0, rect.center().y);
+    crate::widgets::paint_icon(ui, dress, Icon::Search, lens, ink.faint);
+    let area = Rect::from_min_max(
+        pos2(rect.left() + step + 4.0, rect.top() + 4.0),
+        pos2(rect.right() - step - 2.0, rect.bottom() - 4.0),
+    );
+    let hint = egui::RichText::new("Search")
+        .font(dress.font(0.95))
+        .color(ink.faint);
+    let field = egui::TextEdit::singleline(&mut world.search)
+        .id(Id::unique("search"))
+        .font(dress.font(0.95))
+        .hint_text(hint)
+        .frame(egui::Frame::NONE)
+        .margin(egui::Margin::ZERO)
+        .align(egui::Align2::LEFT_CENTER);
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let field = inside.put(area, field);
+    field
+        .clone()
+        .on_hover_text("Looks in every task and note (Ctrl+F)");
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+        field.request_focus();
+    }
+    if field.changed() && !world.search.trim().is_empty() {
+        let typed = world.search.clone();
+        if !matches!(world.page, Page::Todo | Page::Done) || world.filter.is_some() {
+            world.go(Page::Todo, None);
+        }
+        world.live(Win::Board).details = None;
+        world.search = typed;
+    }
+    if !world.search.is_empty() {
+        let end = pos2(rect.right() - step / 2.0, rect.center().y);
+        if icon_at(ui, dress, Icon::Close, end, ink.text, "Clear the search").clicked() {
+            world.search.clear();
+        }
+    }
 }
 
 fn day_name(date: NaiveDate, today: NaiveDate) -> String {
@@ -428,134 +479,163 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
     if world.filter.is_some_and(|id| world.data.note(id).is_none()) {
         world.filter = None;
     }
-    let ink = dress.palette.panel_ink;
-    let today = Local::now().date_naive();
-    let chosen = |world: &World, id: u64| world.filter.is_none_or(|f| f == id);
-    let (mut left, mut done_today) = (0, 0);
-    for note in world.data.notes.iter().filter(|n| chosen(world, n.id)) {
-        left += note.left();
-        done_today += note
-            .tasks
-            .iter()
-            .filter(|t| t.done.is_some_and(|d| day(d) == today))
-            .count();
-    }
-    ui.horizontal_wrapped(|ui| {
-        let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
-        for (this, text) in [
-            (Page::Todo, format!("To do {left}")),
-            (Page::Done, format!("Done today {done_today}")),
-            (Page::Progress, "Progress".into()),
-            (Page::Review, "Review".into()),
-        ] {
-            let (fill, color) = if this == page {
-                (dress.palette.accent, on(dress.palette.accent))
-            } else {
-                (soft, ink)
-            };
-            if button(
-                ui,
-                dress,
-                Button {
-                    text: &text,
-                    icon: None,
-                    fill,
-                    ink: color,
-                    wide: false,
-                },
-            )
-            .clicked()
-            {
-                world.page = this;
-                world.live(Win::Board).details = None;
-            }
-        }
-    });
-    ui.add_space(4.0);
-    let inks = Ink {
-        text: ink,
-        faint: dress.palette.panel.lerp_to_gamma(ink, 0.6),
+    let ink = Ink {
+        text: dress.palette.panel_ink,
+        faint: dress
+            .palette
+            .panel
+            .lerp_to_gamma(dress.palette.panel_ink, 0.6),
         back: dress.palette.panel,
     };
-    if page == Page::Todo
+    if matches!(page, Page::Todo | Page::Today)
         && let Some(task) = world.live(Win::Board).details
     {
-        details::show(ui, world, Win::Board, dress, task, &inks);
+        details::show(ui, world, Win::Board, dress, task, &ink);
         return;
     }
-    if page == Page::Todo || page == Page::Done {
-        finder(ui, world, dress, &inks, page);
+    header(ui, world, dress, &ink, page);
+    ui.add_space(6.0);
+    if page == Page::Today {
+        today::plan(ui, world, Win::Board, dress, &ink);
+        return;
     }
-    ui.add_space(4.0);
     egui::ScrollArea::vertical()
-        .id_salt(("tasks", page as u8))
+        .id_salt(("tasks", page as u8, world.filter))
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 8.0);
             match page {
-                Page::Done => finished(ui, world, dress, today),
+                Page::Done => finished(ui, world, dress, Local::now().date_naive()),
+                Page::Progress if world.by_week => review::show(ui, world, dress),
                 Page::Progress => stats::show(ui, world, dress),
-                Page::Review => review::show(ui, world, dress),
                 _ => unfinished(ui, world, dress),
             }
             ui.add_space(40.0);
         });
 }
 
-fn finder(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) {
-    let sorts = ["By note", "By date"];
-    let room = if page == Page::Todo {
-        let font = dress.font(0.95);
-        let wide = |text: &&str| one_line(ui, text, font.clone(), ink.text, 200.0).size().x;
-        sorts.iter().map(wide).sum::<f32>() + 60.0
-    } else {
-        0.0
+fn header(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) {
+    let searching = !world.search.trim().is_empty();
+    let note = world.filter.and_then(|id| world.data.note(id));
+    let title = match (page, note) {
+        (Page::Today, _) => "Today".to_owned(),
+        (Page::Progress, _) => "Progress".to_owned(),
+        _ if searching => "Search results".to_owned(),
+        (_, Some(note)) => note.name(),
+        _ => "All tasks".to_owned(),
     };
-    ui.horizontal(|ui| {
-        let tall = dress.font(0.95).size + 14.0;
-        let size = vec2((ui.available_width() - room).max(90.0), tall);
-        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-        dress.block(ui.painter(), rect, 2.0, ink.text.gamma_multiply(0.08));
-        let step = icon_size(ui, dress);
-        let lens = pos2(rect.left() + step / 2.0 + 2.0, rect.center().y);
-        crate::widgets::paint_icon(ui, dress, Icon::Search, lens, ink.faint);
-        let area = Rect::from_min_max(
-            pos2(rect.left() + step + 4.0, rect.top() + 4.0),
-            pos2(rect.right() - step - 2.0, rect.bottom() - 4.0),
-        );
-        let hint = egui::RichText::new("Search")
-            .font(dress.font(0.95))
+    let room = ui.available_width();
+    let own = world.filter.filter(|_| !searching);
+    if let Some(note) = own.and_then(|id| world.data.note_mut(id)) {
+        let hint = egui::RichText::new(&title)
+            .font(dress.font(1.4))
             .color(ink.faint);
-        let field = egui::TextEdit::singleline(&mut world.search)
-            .id(Id::unique("search"))
-            .font(dress.font(0.95))
+        let field = egui::TextEdit::singleline(&mut note.title)
+            .id(Id::unique(("name", note.id)))
+            .font(egui::FontSelection::FontId(dress.font(1.4)))
+            .text_color(ink.text)
             .hint_text(hint)
             .frame(egui::Frame::NONE)
             .margin(egui::Margin::ZERO)
-            .align(egui::Align2::LEFT_CENTER);
-        let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        let field = inside.put(area, field);
-        field
-            .clone()
-            .on_hover_text("Words, or ! for what matters (Ctrl+F)");
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
-            field.request_focus();
-        }
-        if !world.search.is_empty() {
-            let end = pos2(rect.right() - step / 2.0, rect.center().y);
-            if icon_at(ui, dress, Icon::Close, end, ink.text, "Clear the search").clicked() {
-                world.search.clear();
+            .desired_width(room);
+        ui.add(field).on_hover_text("Click to rename");
+    } else {
+        let galley = one_line(ui, &title, dress.font(1.4), ink.text, room);
+        let size = vec2(room, galley.size().y);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        ui.painter().galley(rect.min, galley, ink.text);
+    }
+    if page == Page::Today {
+        let day = Local::now().format("%A %-d %B").to_string();
+        label(ui, dress, &day, 0.9, ink.faint);
+    }
+    ui.add_space(2.0);
+    ui.horizontal_wrapped(|ui| match page {
+        Page::Today => on_desktop(ui, world, dress, ink, Win::Today),
+        Page::Progress => {
+            for (name, by_week) in [("Overview", false), ("Week by week", true)] {
+                if pill(ui, dress, ink, None, name, world.by_week == by_week) {
+                    world.by_week = by_week;
+                }
             }
         }
-        if page == Page::Todo {
-            for (name, by_date) in sorts.into_iter().zip([false, true]) {
-                let lit = world.data.settings.by_date == by_date;
-                if pill(ui, dress, ink, None, name, lit) {
-                    world.data.settings.by_date = by_date;
+        _ => {
+            let left: usize = world
+                .data
+                .notes
+                .iter()
+                .filter(|n| world.filter.is_none_or(|f| f == n.id))
+                .map(crate::model::Note::left)
+                .sum();
+            let to_do = if searching {
+                "To do".to_owned()
+            } else {
+                format!("To do {left}")
+            };
+            for (this, name) in [(Page::Todo, to_do.as_str()), (Page::Done, "Finished")] {
+                if pill(ui, dress, ink, None, name, page == this) {
+                    world.page = this;
+                }
+            }
+            if let Some(id) = world.filter {
+                ui.add_space(10.0);
+                on_desktop(ui, world, dress, ink, Win::Note(id));
+                if pill(ui, dress, ink, Some(Icon::Brush), "Change look", false) {
+                    world.go(Page::Looks, None);
+                    world.target = Target::Note(id);
+                }
+                if pill(ui, dress, ink, Some(Icon::Bin), "Delete", false) {
+                    world.delete_note(id, ui.input(|i| i.time));
+                }
+            } else if page == Page::Todo {
+                ui.add_space(10.0);
+                label(ui, dress, "Sort by", 0.9, ink.faint);
+                for (name, by_date) in [("Note", false), ("Date", true)] {
+                    let lit = world.data.settings.by_date == by_date;
+                    if pill(ui, dress, ink, None, name, lit) {
+                        world.data.settings.by_date = by_date;
+                    }
                 }
             }
         }
     });
+}
+
+fn on_desktop(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, win: Win) {
+    let open = world.place(win).is_some_and(|place| place.open);
+    let (icon, words) = if open {
+        (Icon::Minus, "Hide from desktop")
+    } else {
+        (Icon::Note, "Show on desktop")
+    };
+    if pill(ui, dress, ink, Some(icon), words, false) {
+        world.toggle(win);
+    }
+}
+
+pub fn add_box(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, note: Option<u64>) {
+    let place = note
+        .and_then(|id| world.data.note(id))
+        .map_or(INBOX.to_owned(), |note| note.name());
+    let round = if dress.smooth { smooth::SOFT } else { 0 };
+    egui::Frame::new()
+        .corner_radius(round)
+        .fill(ink.back.lerp_to_gamma(ink.text, 0.07))
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            let verb = if world.filter.is_some() {
+                "Add a task".to_owned()
+            } else {
+                format!("Add a task to {place}")
+            };
+            let hint = format!("{verb}, like: call Sam friday 3pm");
+            draft_row(ui, world, Win::Board, dress, note, ink, Some(&hint));
+            if !world.live(Win::Board).draft.trim().is_empty() {
+                let words = format!("Press Enter to add it to {place}");
+                label(ui, dress, &words, 0.85, ink.faint);
+            }
+        });
+    ui.add_space(6.0);
 }
 
 struct Group {
@@ -626,7 +706,7 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .collect();
     let today = when::day_of(now());
     let search = world.search.trim().to_lowercase();
-    let sorted = world.data.settings.by_date;
+    let sorted = world.data.settings.by_date && world.filter.is_none();
     let mut groups: Vec<_> = world
         .data
         .notes
@@ -658,6 +738,11 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
     if sorted {
         groups = by_date(world, groups, today);
     }
+    if search.is_empty() {
+        let inbox = world.data.notes.iter().find(|n| n.title.trim() == INBOX);
+        let note = world.filter.or(inbox.map(|n| n.id));
+        add_box(ui, world, dress, &ink, note);
+    }
     if groups.iter().all(|group| group.tasks.is_empty()) {
         let words = if search.is_empty() {
             &dress.spec.words.empty
@@ -666,10 +751,6 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
         };
         label(ui, dress, words, 1.1, ink.faint);
         ui.add_space(4.0);
-    }
-    if world.filter.is_none() && search.is_empty() {
-        inbox_row(ui, world, dress, &ink);
-        ui.add_space(6.0);
     }
     for Group { note, name, tasks } in groups {
         if tasks.is_empty() {
@@ -683,14 +764,6 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
         }
         ui.add_space(6.0);
     }
-    if world.filter.is_some() && search.is_empty() {
-        draft_row(ui, world, win, dress, world.filter, &ink);
-    }
-}
-
-fn inbox_row(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
-    let inbox = world.data.notes.iter().find(|n| n.title.trim() == INBOX);
-    draft_row(ui, world, Win::Board, dress, inbox.map(|n| n.id), ink);
 }
 
 fn heading(
@@ -710,10 +783,10 @@ fn heading(
     let response = ui
         .interact(rect, Id::unique(("heading", note)), egui::Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("Open this note on the desktop");
+        .on_hover_text("Show only this note");
     ui.painter().galley(rect.min, galley, color);
     if response.clicked() {
-        world.open(Win::Note(note));
+        world.go(Page::Todo, Some(note));
     }
 }
 

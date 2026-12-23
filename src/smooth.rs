@@ -268,5 +268,11 @@ pub fn icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: Color
             pen.line(&[(1.9, 1.9), (6.0, 6.0)]);
         }
         Icon::Minus => pen.line(&[(-5.5, 0.0), (5.5, 0.0)]),
+        Icon::Chart => {
+            pen.line(&[(-6.0, 5.5), (6.0, 5.5)]);
+            for (x, top) in [(-4.0, 1.0), (0.0, -2.0), (4.0, -5.5)] {
+                pen.line(&[(x, 5.5), (x, top)]);
+            }
+        }
     }
 }

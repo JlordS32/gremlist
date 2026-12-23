@@ -6,16 +6,17 @@ Each note is its own window. Drag it by the top bar, or by its creature if it ha
 
 | Do this | To |
 | --- | --- |
-| Press + or Ctrl+N | Open a new note |
+| Press + or Ctrl+N | Open a new note. Type its title, then press Enter for the first task |
 | Type in the last row and press Enter | Add a task |
 | Press Enter inside a task | Split it in two |
 | Press Backspace in an empty task | Remove it |
 | Paste several lines | Add one task for each line |
 | Click a tick box | Finish a task, or bring it back |
 | Drag a tick box up or down | Move the task, on sticky notes only |
-| Point at a task | Show the details, pomodoro and delete buttons |
+| Click the three dots beside a task | Set a date, reminder, repeat, priority or steps |
+| Point at a task | Also show the delete and timer buttons |
 | Click the creature | Cheer it up |
-| Press X | Put the note away. It stays in the dashboard |
+| Press X | Hide the note. It stays in the dashboard |
 
 Clicking into a note shows a small bar at the bottom. Select words and press a button, or press it first and then type.
 
@@ -33,11 +34,11 @@ The first four keys also work on tasks in the dashboard. An unfinished new task 
 
 Press Or just write in an empty note, or use the tick box button, to write without tick boxes. Enter starts a new line and pasted text stays as it is. A note can hold both text and tasks. Plain text stays on its note: it is not listed or counted in the dashboard.
 
-The three dots open the note's menu: stay on top, dress up, pomodoro, all my tasks, clear finished, and delete.
+The three dots at the top open the note's menu. The first part is about this note: stay on top, change look, hide finished tasks, and delete. The second part opens the dashboard, Today or the pomodoro timer. The Today note has the same menu.
 
-A task you typed without pressing Enter is kept too, when you put the note away or quit.
+A task you typed without pressing Enter is kept too, when you hide the note or quit.
 
-Clearing finished tasks only hides them from the note. They stay in the dashboard under Done.
+Hidden finished tasks stay in the dashboard under Finished.
 
 ## Dates, repeats and what matters
 
@@ -55,7 +56,7 @@ End a new task with words like these and Gremlist takes them out of the text and
 
 Only the end of the task is read, so "friday drinks with Sam" stays as it is. Lone "sat" and "sun" are left alone too: write "on sun" or "saturday".
 
-Click the small line under a task, or the three dots that show when you point at it, to open its **details**: date, repeat, how much it matters, do it today, steps, time spent, and delete. Ticking the task does not need its steps to be ticked.
+Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. On my Today list puts it in Today without a reminder. Ticking the task does not need its steps to be ticked.
 
 ### Reminders
 
@@ -65,7 +66,7 @@ A reminder missed while Gremlist was off rings when it starts.
 
 ### Repeating tasks
 
-Finishing one makes the next. It hides until its day, and until then you find it in the dashboard under By date. The finished copy leaves the note the next day. Bringing it back removes the copy that was made.
+Finishing one makes the next. It hides until its day, and until then you find it in All tasks, sorted by date. The finished copy leaves the note the next day. Bringing it back removes the copy that was made.
 
 ### Neglected notes
 
@@ -77,35 +78,53 @@ Press Ctrl+Alt+N in any program. Type the task, press Enter, and carry on. It go
 
 ## Today
 
-The Today note shows the tasks you picked for today and everything due or late. Open it from the dashboard or a note's menu.
+The Today note shows the tasks you picked for today and everything due or late. It is a page in the dashboard and also a note you can put on the desktop, from that page or from a note's menu.
 
-- **Pick from my tasks** lists the rest. Click one to add it.
-- **Rest to tomorrow** moves what you picked and did not finish.
+- **Choose from my tasks** lists the rest. Click one to add it.
+- **Move the rest to tomorrow** moves what you picked and did not finish.
 - The next day, unfinished ones ask: Today, Tomorrow or Let go.
-- A task typed here goes to Inbox and into today.
+- A task typed here goes to Inbox and into today, unless you type another date.
 - The bottom line counts what you finished today and how many days in a row.
 
 Once you have used it, it opens by itself each morning. Settings can turn that off.
 
 ## Dashboard
 
-Everything lists the open tasks from all notes. Click a note on the left to see only its tasks. The small note symbol beside each name puts that note on the desktop or takes it away.
+The dashboard is one window that shows the tasks from all your notes. The menu on the left picks what you see, one page at a time.
 
-A task typed while Everything is chosen goes to a note called Inbox, which is made the first time.
+| Menu | What it shows |
+| --- | --- |
+| New note | Opens a new sticky note on the desktop |
+| Search (Ctrl+F) | Tasks, steps and note names that hold the word. Search for `!` to see what matters |
+| All tasks | Open tasks from every note, sorted by note or by date |
+| Today | The same list as the Today note |
+| Your notes | One note's tasks. Point at a name to show the note on the desktop or hide it |
+| Progress | How much you finished |
+| Looks | How the windows look |
+| Settings | Shortcut, reminders, phone, and Quit |
+| Pomodoro timer | Opens the timer on the desktop |
 
-Done lists finished tasks by day, with the note they came from and how many pomodoros they took.
+Type in the box at the top of a page to add a task. In All tasks and Today it goes to a note called Inbox, which is made the first time. On a note's page it goes to that note.
 
-**By note** groups the open tasks by their note, **By date** by Late, Today, Tomorrow, the next 7 days, Later and No date. Search (Ctrl+F) looks in tasks, steps and note names. Search for `!` to see what matters.
+**To do** and **Finished** switch between open and finished tasks. Finished ones are listed by day, with the note they came from and how many pomodoros they took.
 
-Review looks at one week, from Monday: tasks finished against the week before, time in focus, days with something finished, where it went, the tasks that took most time, and what has been late or waiting for a week. Click a waiting task to open it. Earlier goes back in time.
+A note's page also has buttons to show or hide it on the desktop, change its look, or delete it. Click its name at the top to rename it.
 
-Progress counts finished tasks: today, this week from Monday, all time, and how many days in a row you finished something. Below are a bar for each of the last 14 days and how much of each note is finished. Point at a day to see its number. Choose a note on the left to count only that note. Deleting a finished task keeps it in the count for Everything.
+Sorted by date, tasks are grouped as Late, Today, Tomorrow, the next 7 days, Later and No date.
 
-Closing the dashboard leaves your notes and the pomodoro on the desktop. To bring the dashboard back, open Gremlist again or choose All my tasks in any note. With every window closed, Gremlist waits by the Windows clock so reminders and the shortcut still work. Click its icon there for the dashboard, or right-click for the menu. Quit stops it, and nothing can remind you after that.
+### Progress
+
+Overview counts finished tasks: today, this week from Monday, all time, and how many days in a row you finished something. Below are a bar for each of the last 14 days and how much of each note is finished. Point at a day to see its number. Deleting a finished task keeps it in the count.
+
+Week by week looks at one week, from Monday: tasks finished against the week before, time in focus, days with something finished, where it went, and the tasks that took most time. This week also lists what is late or has waited for a week. Click one to change it. Earlier goes back in time.
+
+### Closing it
+
+Closing the dashboard leaves your notes and the timer on the desktop. To bring it back, open Gremlist again or choose Dashboard in any note's menu. With every window closed, Gremlist waits by the Windows clock so reminders and the shortcut still work. Click its icon there for the dashboard, or right-click for the menu. Quit, in Settings and in that menu, stops it, and nothing can remind you after that.
 
 ## Settings
 
-The gear at the top of the dashboard: the shortcut, staying awake when every window is closed, the reminder sound, opening Today each morning, feral notes, tasks on your phone, and Start with Windows, which opens your notes without the dashboard when you sign in.
+Start with Windows opens your notes without the dashboard when you sign in. The other settings are whether Gremlist keeps running when every window is closed, the quick add shortcut, the reminder sound, opening Today each morning, neglected notes, and tasks on your phone. Quit is here too.
 
 ## On your phone
 
@@ -122,27 +141,34 @@ Open Settings, tick "Show my tasks on my phone" and scan the code with the phone
 
 Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound.
 
-To count pomodoros for a task, point at the task and press the clock.
+To count pomodoros for a task, point at the task and press the clock, or choose Use the timer in its details.
 
 The focus time of that task adds up and shows under it, also for rounds you did not finish. Pausing stops the count.
 
 If Gremlist is closed when a round ends, that round does not count.
 
-## Dress up
+## Looks
 
-Pick what to dress along the top: the dashboard, the pomodoro, Today, new notes, or one note.
+First choose what to change: the dashboard, the pomodoro timer, the Today note, every new note, or one note. Use on everything gives them all the same look.
+
+**Pick a look** has these:
 
 - **Looks** change everything at once. Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy are ordinary ones, with no creatures, floating bits, sparks or movement. Dark is what Gremlist starts with.
 - **Prizes** are four looks you win by finishing tasks: Bog Witch at 10, Space Cow at 25, Mimic at 50 and Elder Duck at 100. Each brings its creature, scenery and pomodoro prop. Won looks stay won.
-- **Mix and match** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
-- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
-- **Wardrobe** keeps looks you like under a name.
+- **Your saved looks** keeps looks you like under a name.
+
+**Fine-tune it** has these:
+
+- **Mix parts from other looks** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
+- **Colour, size and movement** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
+
+Undo fine-tuning takes the look back to how it came.
 
 Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.
 
 ## Undo
 
-Deleting a task or a note, clearing finished tasks, and Use this everywhere can each be undone for 8 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
+Deleting a task or a note, hiding finished tasks, and Use on everything can each be undone for 8 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
 
 ## Where things are kept
 

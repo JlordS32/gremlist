@@ -18,6 +18,8 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 10.0);
+            label(ui, dress, "Looks", 1.4, ink);
+            label(ui, dress, "What do you want to change?", 0.95, ink);
             who(ui, world, dress);
             let target = world.target;
             let Some(mut look) = world.target_look(target).cloned() else {
@@ -36,10 +38,10 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 ) {
                     look = world.surprise();
                 }
-                if chip(ui, dress, Some(Icon::Note), "Use this everywhere", soft) {
+                if chip(ui, dress, Some(Icon::Note), "Use on everything", soft) {
                     world.dress_everything(&look, ui.input(|i| i.time));
                 }
-                if chip(ui, dress, Some(Icon::Back), "Start again", soft) {
+                if chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft) {
                     look = Look::of(&look.theme);
                 }
                 if target == Target::NewNotes {
@@ -55,14 +57,30 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                     ui.vertical(|ui| choices(ui, world));
                 });
             }
-            gallery(ui, world, dress, &mut look);
-            mixing(ui, world, dress, &mut look, target);
-            let mixed = [&look.critter, &look.tick, &look.drift, &look.scene]
-                .iter()
-                .any(|part| part.is_some());
-            let pixels = mixed || !world.skins.theme(&look.theme).spec.smooth;
-            sliders(ui, dress, &mut look, pixels);
-            wardrobe(ui, world, dress, &mut look);
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                for (name, tuning) in [("Pick a look", false), ("Fine-tune it", true)] {
+                    let fill = if world.tuning == tuning {
+                        dress.palette.accent
+                    } else {
+                        soft
+                    };
+                    if chip(ui, dress, None, name, fill) {
+                        world.tuning = tuning;
+                    }
+                }
+            });
+            if world.tuning {
+                mixing(ui, world, dress, &mut look, target);
+                let mixed = [&look.critter, &look.tick, &look.drift, &look.scene]
+                    .iter()
+                    .any(|part| part.is_some());
+                let pixels = mixed || !world.skins.theme(&look.theme).spec.smooth;
+                sliders(ui, dress, &mut look, pixels);
+            } else {
+                gallery(ui, world, dress, &mut look);
+                wardrobe(ui, world, dress, &mut look);
+            }
             ui.add_space(44.0);
             if look != before
                 && let Some(slot) = world.target_look(target)
@@ -99,9 +117,9 @@ fn who(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .lerp_to_gamma(dress.palette.panel_ink, 0.12);
     let mut targets = vec![
         (Target::Board, "Dashboard".to_owned()),
-        (Target::Pomodoro, "Pomodoro".to_owned()),
-        (Target::Today, "Today".to_owned()),
-        (Target::NewNotes, "New notes".to_owned()),
+        (Target::Pomodoro, "Pomodoro timer".to_owned()),
+        (Target::Today, "Today note".to_owned()),
+        (Target::NewNotes, "Every new note".to_owned()),
     ];
     targets.extend(world.data.notes.iter().map(|n| {
         let name = n.name();
@@ -126,7 +144,12 @@ fn who(ui: &mut Ui, world: &mut World, dress: &Dress) {
 fn preview(ui: &mut Ui, world: &mut World, target: Target, look: &Look) {
     let time = ui.input(|i| i.time);
     let theirs = world.skins.dress(ui.ctx(), look);
-    let (rect, _) = ui.allocate_exact_size(vec2(270.0, 270.0), egui::Sense::hover());
+    let tall = if target == Target::Pomodoro {
+        270.0
+    } else {
+        190.0
+    };
+    let (rect, _) = ui.allocate_exact_size(vec2(270.0, tall), egui::Sense::hover());
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     if target == Target::Board {
         preview_board(ui, &painter, &theirs, rect, time);
@@ -159,7 +182,10 @@ fn preview_board(ui: &Ui, painter: &Painter, theirs: &Dress, rect: Rect, time: f
     if theirs.smooth && theirs.sky.is_none() {
         smooth::outline(painter, rect, round, theirs.palette.line);
         for (left, wide) in [(12.0, 68.0), (88.0, 170.0)] {
-            let panel = Rect::from_min_size(rect.min + vec2(left, 46.0), vec2(wide, 212.0));
+            let panel = Rect::from_min_size(
+                rect.min + vec2(left, 46.0),
+                vec2(wide, rect.height() - 58.0),
+            );
             painter.rect_filled(panel, smooth::SOFT, theirs.palette.panel);
             smooth::outline(painter, panel, smooth::SOFT, theirs.palette.line);
         }
@@ -198,7 +224,7 @@ fn preview_lines(painter: &Painter, theirs: &Dress, rect: Rect) {
     for (y, wide) in [(60.0, 44.0), (76.0, 36.0), (92.0, 48.0)] {
         line(22.0, y, wide, ink);
     }
-    line(22.0, 238.0, 48.0, palette.accent);
+    line(22.0, rect.height() - 32.0, 48.0, palette.accent);
     for (y, wide) in [(64.0, 96.0), (88.0, 128.0), (112.0, 74.0), (136.0, 112.0)] {
         let square = Rect::from_min_size(rect.min + vec2(100.0, y - 3.0), vec2(10.0, 10.0));
         smooth::tick(
@@ -289,8 +315,7 @@ fn walker<'a>(dress: &'a Dress, sheet: &'a Sheet, slow: bool) -> Walker<'a> {
 
 fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
     let ink = dress.palette.panel_ink;
-    ui.add_space(8.0);
-    label(ui, dress, "Looks", 1.1, ink);
+    ui.add_space(4.0);
     let mut all: Vec<_> = world
         .skins
         .themes
@@ -331,7 +356,7 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                 let caption = if open {
                     name.clone()
                 } else {
-                    format!("{missing} to go")
+                    format!("Finish {missing} more")
                 };
                 let words = one_line(ui, &caption, dress.font(0.85), ink, wide - 8.0);
                 let at = egui::pos2(
@@ -411,7 +436,7 @@ fn thumbnail(painter: &Painter, theirs: &Dress, card: Rect) {
 fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Target) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
-    label(ui, dress, "Mix and match", 1.1, ink);
+    label(ui, dress, "Mix parts from other looks", 1.1, ink);
     let themes: Vec<_> = world
         .skins
         .open_themes()
@@ -533,7 +558,7 @@ fn pick(
 fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
-    label(ui, dress, "Go further", 1.1, ink);
+    label(ui, dress, "Colour, size and movement", 1.1, ink);
     ui.spacing_mut().slider_width = 200.0;
     egui::Grid::new("sliders")
         .num_columns(2)
@@ -608,7 +633,7 @@ fn wardrobe(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
     let ink = dress.palette.panel_ink;
     let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
     ui.add_space(8.0);
-    label(ui, dress, "Wardrobe", 1.1, ink);
+    label(ui, dress, "Your saved looks", 1.1, ink);
     ui.horizontal(|ui| {
         ui.add(
             egui::TextEdit::singleline(&mut world.look_name)
@@ -616,7 +641,7 @@ fn wardrobe(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                 .desired_width(200.0),
         );
         let name = world.look_name.trim().to_owned();
-        if chip(ui, dress, Some(Icon::Plus), "Keep it", soft) && !name.is_empty() {
+        if chip(ui, dress, Some(Icon::Plus), "Save", soft) && !name.is_empty() {
             world.data.wardrobe.retain(|(n, _)| *n != name);
             world.data.wardrobe.push((name, look.clone()));
             world.look_name.clear();
@@ -637,7 +662,7 @@ fn wardrobe(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                     Icon::Bin,
                     rect.center(),
                     ink,
-                    "Throw this look away",
+                    "Delete this saved look",
                 )
                 .clicked()
                 {

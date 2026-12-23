@@ -114,67 +114,56 @@ pub fn inside(ui: &mut Ui, dress: &Dress, area: Rect) -> Ui {
     child
 }
 
-pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
-    let win = Win::Note(id);
-    let Some(note) = world.data.note(id) else {
-        return;
-    };
-    let (on_top, look, has_done) = (
-        note.place.on_top,
-        note.look.clone(),
-        note.tasks.iter().any(|t| t.done.is_some() && !t.tidied),
-    );
-    let mut dress = world.skins.dress(ui.ctx(), &look);
-    feral::fade(&mut dress, world.wild(win));
-    let sheet = paper(ui, world, win, &dress);
-
-    let step = icon_size(ui, &dress);
+pub fn bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, sheet: &Paper) -> bool {
+    let step = icon_size(ui, dress);
     let y = sheet.bar.center().y;
     let ink = dress.palette.bar_ink;
     let at = |n: f32| pos2(sheet.bar.right() - step * (n + 0.5), y);
-    if icon_at(
-        ui,
-        &dress,
-        Icon::Plus,
-        pos2(sheet.bar.left() + step / 2.0, y),
-        ink,
-        "New note",
-    )
-    .clicked()
-        || ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::N))
-    {
+    let left = pos2(sheet.bar.left() + step / 2.0, y);
+    let plus = icon_at(ui, dress, Icon::Plus, left, ink, "New note").clicked();
+    if plus || ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::N)) {
         world.new_note(win);
     }
-    if icon_at(ui, &dress, Icon::Close, at(0.0), ink, "Put away").clicked() {
+    let tip = "Hide this note. The dashboard keeps it";
+    if icon_at(ui, dress, Icon::Close, at(0.0), ink, tip).clicked() {
         world.close(win);
     }
     let menu = world.live(win).menu;
-    let icon = if menu { Icon::Back } else { Icon::Menu };
-    if icon_at(
-        ui,
-        &dress,
-        icon,
-        at(1.0),
-        ink,
-        if menu { "Back" } else { "Menu" },
-    )
-    .clicked()
-    {
+    let (icon, tip) = if menu {
+        (Icon::Back, "Back")
+    } else {
+        (Icon::Menu, "Menu")
+    };
+    if icon_at(ui, dress, icon, at(1.0), ink, tip).clicked() {
         let live = world.live(win);
         live.menu = !menu;
         live.sure = false;
         live.details = None;
     }
-    if on_top
-        && icon_at(ui, &dress, Icon::Pin, at(2.0), ink, "Stop staying on top").clicked()
-        && let Some(note) = world.data.note_mut(id)
+    if world.place(win).is_some_and(|place| place.on_top)
+        && icon_at(ui, dress, Icon::Pin, at(2.0), ink, "Stop staying on top").clicked()
+        && let Some(place) = world.place(win)
     {
-        note.place.on_top = false;
+        place.on_top = false;
     }
+    menu
+}
+
+pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
+    let win = Win::Note(id);
+    let Some(note) = world.data.note(id) else {
+        return;
+    };
+    let look = note.look.clone();
+    let mut dress = world.skins.dress(ui.ctx(), &look);
+    feral::fade(&mut dress, world.wild(win));
+    let sheet = paper(ui, world, win, &dress);
+
+    let menu = bar(ui, world, win, &dress, &sheet);
 
     let mut body = inside(ui, &dress, sheet.body);
     if menu {
-        note_menu(&mut body, world, id, &dress, on_top, has_done);
+        note_menu(&mut body, world, win, &dress);
     } else if let Some(task) = world.live(win).details {
         let ink = Ink {
             text: dress.palette.ink,
@@ -314,6 +303,9 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                     .margin(egui::Margin::ZERO)
                     .desired_width(f32::INFINITY),
             );
+            if std::mem::take(&mut world.live(win).focus_title) {
+                title.request_focus();
+            }
             if title.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 world.live(win).focus_draft = true;
             }
@@ -331,7 +323,7 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                 .filter_map(|task| Some((*task, task_row(ui, world, win, dress, id, *task, &ink)?)))
                 .collect();
             carry(ui, world, win, id, &rows);
-            draft_row(ui, world, win, dress, Some(id), &ink);
+            draft_row(ui, world, win, dress, Some(id), &ink, None);
             if shown.is_empty() && world.live(win).draft.is_empty() {
                 let words = label(ui, dress, "Or just write", 0.95, ink.faint);
                 let link = ui
@@ -358,11 +350,17 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
     styling::let_go(ui);
 }
 
-fn note_menu(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress, on_top: bool, has_done: bool) {
-    let win = Win::Note(id);
+pub fn note_menu(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) {
     let time = ui.input(|i| i.time);
     let ink = dress.palette.ink;
     let fill = dress.palette.paper.lerp_to_gamma(ink, 0.14);
+    let note = match win {
+        Win::Note(id) => Some(id),
+        _ => None,
+    };
+    let has_done = note
+        .and_then(|id| world.data.note(id))
+        .is_some_and(|n| n.tasks.iter().any(|t| t.done.is_some() && !t.tidied));
     let choice = |ui: &mut Ui, icon, text: &str, fill: Color32, ink: Color32| {
         button(
             ui,
@@ -381,56 +379,64 @@ fn note_menu(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress, on_top: boo
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 4.0);
+            label(ui, dress, "This note", 0.85, dress.palette.faint);
+            let on_top = world.place(win).is_some_and(|place| place.on_top);
             let pin = if on_top {
                 "Stop staying on top"
             } else {
                 "Stay on top"
             };
             if choice(ui, Icon::Pin, pin, fill, ink)
-                && let Some(note) = world.data.note_mut(id)
+                && let Some(place) = world.place(win)
             {
-                note.place.on_top = !on_top;
+                place.on_top = !on_top;
             }
-            if choice(ui, Icon::Brush, "Dress up", fill, ink) {
-                world.page = Page::DressUp;
-                world.target = Target::Note(id);
+            if choice(ui, Icon::Brush, "Change look", fill, ink) {
+                world.go(Page::Looks, None);
+                world.target = note.map_or(Target::Today, Target::Note);
                 world.open(Win::Board);
                 world.live(win).menu = false;
             }
-            if choice(ui, Icon::Sun, "Today", fill, ink) {
+            if let Some(id) = note {
+                if has_done && choice(ui, Icon::Minus, "Hide finished tasks", fill, ink) {
+                    world.tidy(win, id, time);
+                    world.live(win).menu = false;
+                }
+                let sure = world.live(win).sure;
+                let (text, fill, ink) = if sure {
+                    (
+                        "Click again to delete",
+                        dress.palette.accent,
+                        on(dress.palette.accent),
+                    )
+                } else {
+                    ("Delete this note", fill, ink)
+                };
+                if choice(ui, Icon::Bin, text, fill, ink) {
+                    if sure {
+                        world.delete_note(id, time);
+                    } else {
+                        world.live(win).sure = true;
+                    }
+                }
+            }
+            ui.add_space(6.0);
+            label(ui, dress, "Open", 0.85, dress.palette.faint);
+            if choice(ui, Icon::Board, "Dashboard", fill, ink) {
+                match note {
+                    Some(_) => world.go(Page::Todo, None),
+                    None => world.go(Page::Today, None),
+                }
+                world.open(Win::Board);
+                world.live(win).menu = false;
+            }
+            if note.is_some() && choice(ui, Icon::Sun, "Today", fill, ink) {
                 world.open(Win::Today);
                 world.live(win).menu = false;
             }
-            if choice(ui, Icon::Clock, "Pomodoro", fill, ink) {
+            if choice(ui, Icon::Clock, "Pomodoro timer", fill, ink) {
                 world.open(Win::Pomodoro);
                 world.live(win).menu = false;
-            }
-            if choice(ui, Icon::Board, "All my tasks", fill, ink) {
-                world.page = Page::Todo;
-                world.filter = None;
-                world.open(Win::Board);
-                world.live(win).menu = false;
-            }
-            if has_done && choice(ui, Icon::Minus, "Clear finished", fill, ink) {
-                world.tidy(win, id, time);
-                world.live(win).menu = false;
-            }
-            let sure = world.live(win).sure;
-            let (text, fill, ink) = if sure {
-                (
-                    "Click again to delete",
-                    dress.palette.accent,
-                    on(dress.palette.accent),
-                )
-            } else {
-                ("Delete this note", fill, ink)
-            };
-            if choice(ui, Icon::Bin, text, fill, ink) {
-                if sure {
-                    world.delete_note(id, time);
-                } else {
-                    world.live(win).sure = true;
-                }
             }
         });
 }

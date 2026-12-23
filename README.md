@@ -11,10 +11,10 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 - **Quick add** from any program with Ctrl+Alt+N. Type, press Enter, carry on.
 - **The Today note** holds the few things you picked for today and asks about what was left over.
 - **Neglected notes go feral.** Ignore one for days and it grows moss, a web, and then teeth.
-- **The dashboard** shows every task from every note in one list, what you finished each day, with search, sorting by date, and pages for progress and a weekly review.
+- **The dashboard** shows every task from every note in one list. One menu takes you to today's tasks, a single note, your progress, looks and settings. Search and sorting by date are built in.
 - **The pomodoro** is its own little window that can stay on top. The eight ordinary looks show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
 - **On your phone.** Turn it on in Settings, scan the code, and see, tick and add tasks over your home Wi-Fi. No account and nothing to install.
-- **Dress up** the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
+- **Change the look** of the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
 
@@ -26,7 +26,7 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 
 ![Six more ordinary looks](docs/images/neutral.png)
 
-![The Progress page and a note with styled text](docs/images/progress.png)
+![The Progress page, two notes and the timer](docs/images/progress.png)
 
 ![The phone page: today's tasks, and every note in its own look](docs/images/phone.png)
 

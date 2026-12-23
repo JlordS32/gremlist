@@ -25,10 +25,43 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 10.0);
-            label(ui, dress, "Settings", 1.2, ink.text);
-            ui.add_space(8.0);
+            label(ui, dress, "Settings", 1.4, ink.text);
+            let part = |ui: &mut Ui, name: &str| {
+                ui.add_space(8.0);
+                label(ui, dress, name, 1.1, ink.text);
+                ui.add_space(2.0);
+            };
+            let toggle = |ui: &mut Ui, on: &mut bool, name: &str| {
+                tick_box(ui, dress, &ink, on, name);
+            };
 
-            label(ui, dress, "Add a task from anywhere", 1.0, ink.text);
+            part(ui, "Starting and stopping");
+            let mut on = world.starts_with_pc;
+            toggle(ui, &mut on, "Start with Windows");
+            if on != world.starts_with_pc {
+                platform::start_with_pc(on);
+                world.starts_with_pc = platform::starts_with_pc();
+            }
+            toggle(
+                ui,
+                &mut world.data.settings.stay,
+                "Keep running when every window is closed",
+            );
+            small(
+                ui,
+                "Reminders need this. Gremlist waits by the clock, bottom right.",
+            );
+            if pill(ui, dress, &ink, None, "Quit Gremlist", false) {
+                world.quit = true;
+            }
+
+            part(ui, "Add a task from any program");
+            let words = if world.shortcut_taken {
+                "Another program already uses this shortcut. Pick a different one."
+            } else {
+                "Press these keys, type the task, press Enter."
+            };
+            label(ui, dress, words, 0.85, ink.faint);
             ui.horizontal_wrapped(|ui| {
                 for (name, ..) in platform::SHORTCUTS {
                     let lit = world.data.settings.shortcut == name;
@@ -37,35 +70,24 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                     }
                 }
             });
-            let words = if world.shortcut_taken {
-                "Another program already uses this shortcut. Pick a different one."
-            } else {
-                "Press it in any program, type the task, press Enter."
-            };
-            small(ui, words);
 
+            part(ui, "Notes and reminders");
             let settings = &mut world.data.settings;
-            let toggle = |ui: &mut Ui, on: &mut bool, name: &str| {
-                tick_box(ui, dress, &ink, on, name);
-            };
-            toggle(ui, &mut settings.stay, "Stay awake when every window is closed");
-            small(ui, "Needed for reminders and the shortcut. Gremlist waits by the clock, bottom right. Quit stops it.");
             toggle(ui, &mut settings.sound, "Reminders make a sound");
-            small(ui, "The pomodoro has its own sound switch, in its menu.");
-            toggle(ui, &mut settings.morning, "Open the Today note each morning");
-            small(ui, "Once you have used it. It shows what was left over and lets you pick.");
-            toggle(ui, &mut settings.wild, "Neglected notes go feral");
-            small(ui, "After 3 days untouched, and worse after 5 and 8. Ordinary looks only fade.");
+            toggle(
+                ui,
+                &mut settings.morning,
+                "Open the Today note each morning",
+            );
+            toggle(
+                ui,
+                &mut settings.wild,
+                "Notes grow moss and teeth when ignored",
+            );
+            small(ui, "Starts after 3 days. Ordinary looks only fade.");
 
+            part(ui, "Phone");
             phone(ui, world, dress, &ink);
-
-            let mut on = world.starts_with_pc;
-            toggle(ui, &mut on, "Start with Windows");
-            if on != world.starts_with_pc {
-                platform::start_with_pc(on);
-                world.starts_with_pc = platform::starts_with_pc();
-            }
-            small(ui, "Opens your notes without the dashboard when you sign in.");
             ui.add_space(30.0);
         });
 }

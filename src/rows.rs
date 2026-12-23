@@ -11,7 +11,7 @@ use crate::{
     styling::{Words, note_cursor, pen},
     when,
     widgets::{Icon, icon_for, icon_size, on, one_line, small_px},
-    world::{Win, World, now},
+    world::{Page, Win, World, now},
 };
 
 pub struct Ink {
@@ -183,47 +183,36 @@ pub fn task_row(
         ui.data_mut(|d| d.insert_temp(Id::unique(("carrying", win)), (task, pointer.y)));
     }
 
-    if ui.rect_contains_pointer(row) && !ui.ctx().is_being_dragged(click.id) && !text.is_empty() {
-        let step = icon_size(ui, dress);
+    let step = icon_size(ui, dress);
+    let y = row_top + first / 2.0;
+    let hovered = ui.rect_contains_pointer(row) && !ui.ctx().is_being_dragged(click.id);
+    if text.is_empty() || (done && !hovered) {
+        return Some(row);
+    }
+    let spot = |ui: &Ui, slot: f32, icon, color, tip: &str| {
+        let at = pos2(right - step * (slot + 0.5), y);
+        icon_for(ui, dress, task, icon, at, color, tip).clicked()
+    };
+    if hovered {
         let count = if done { 1.0 } else { 3.0 };
-        let y = row_top + first / 2.0;
         let back = Rect::from_min_max(
             pos2(right - step * count - 4.0, y - step / 2.0),
             pos2(right, y + step / 2.0),
         );
         dress.block(ui.painter(), back, px, ink.back);
-        if icon_for(
-            ui,
-            dress,
-            task,
-            Icon::Bin,
-            pos2(right - step / 2.0, y),
-            ink.text,
-            "Delete",
-        )
-        .clicked()
-        {
+        let slot = if done { 0.0 } else { 2.0 };
+        if spot(ui, slot, Icon::Bin, ink.text, "Delete") {
             world.delete_task(win, task, time);
         }
-        if !done
-            && icon_for(
-                ui,
-                dress,
-                task,
-                Icon::Clock,
-                pos2(right - step * 1.5, y),
-                ink.text,
-                "Focus on this",
-            )
-            .clicked()
-        {
+        let tip = "Use the pomodoro timer on this";
+        if !done && spot(ui, 1.0, Icon::Clock, ink.text, tip) {
             world.focus_on(task);
         }
-        let spot = pos2(right - step * 2.5, y);
-        let tip = "Date, repeat, steps and more";
-        if !done && icon_for(ui, dress, task, Icon::Menu, spot, ink.text, tip).clicked() {
-            world.live(win).details = Some(task);
-        }
+    }
+    let shade = if hovered { ink.text } else { ink.faint };
+    let tip = "Date, reminder, repeat, steps";
+    if !done && spot(ui, 0.0, Icon::Menu, shade, tip) {
+        world.live(win).details = Some(task);
     }
     Some(row)
 }
@@ -276,6 +265,7 @@ pub fn carry(ui: &Ui, world: &mut World, win: Win, note: u64, rows: &[(u64, Rect
     ui.ctx().request_repaint();
 }
 
+#[expect(clippy::too_many_arguments)]
 pub fn draft_row(
     ui: &mut Ui,
     world: &mut World,
@@ -283,6 +273,7 @@ pub fn draft_row(
     dress: &Dress,
     note: Option<u64>,
     ink: &Ink,
+    hint: Option<&str>,
 ) {
     let px = small_px(dress, ui);
     let tick = dress.tick_size(px);
@@ -311,7 +302,7 @@ pub fn draft_row(
         pos2(right, f32::INFINITY),
     );
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    let hint = egui::RichText::new(&dress.spec.words.task)
+    let hint = egui::RichText::new(hint.unwrap_or(&dress.spec.words.task))
         .font(font.clone())
         .color(ink.faint);
     let words = Words {
@@ -461,7 +452,8 @@ fn meta(
 ) -> f32 {
     let stamp = now();
     let mut words = facts(item, stamp);
-    let mixed = win == Win::Today || (win == Win::Board && world.data.settings.by_date);
+    let by_date = world.data.settings.by_date && world.filter.is_none();
+    let mixed = win == Win::Today || (win == Win::Board && (by_date || world.page == Page::Today));
     if mixed && let Some(note) = world.data.note(note) {
         let gap = if words.is_empty() { "" } else { ", " };
         words = format!("{words}{gap}{}", note.name());
@@ -481,8 +473,8 @@ fn meta(
     let mut x = at.x;
     let mut tall = 0.0_f32;
     if urgent > 0 {
-        let marks = "!".repeat(usize::from(urgent));
-        let galley = one_line(ui, &marks, font.clone(), on(accent), 40.0);
+        let level = if urgent == 1 { "Important" } else { "Urgent" };
+        let galley = one_line(ui, level, font.clone(), on(accent), right - x);
         let chip = Rect::from_min_size(at, galley.size() + vec2(10.0, 0.0));
         dress.block(ui.painter(), chip, small_px(dress, ui), accent);
         ui.painter().galley(at + vec2(5.0, 0.0), galley, on(accent));
@@ -520,7 +512,7 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
     let words = match lost {
         crate::world::Lost::Task(..) => "Task deleted",
         crate::world::Lost::Note(..) => "Note deleted",
-        crate::world::Lost::Tidied(_) => "Finished tasks cleared",
+        crate::world::Lost::Tidied(_) => "Finished tasks hidden",
         crate::world::Lost::Looks(_) => "Everything matches now",
     };
     ui.ctx()

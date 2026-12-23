@@ -29,6 +29,7 @@ pub enum Icon {
     Sun,
     Gear,
     Search,
+    Chart,
     Next,
 }
 

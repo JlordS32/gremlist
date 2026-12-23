@@ -43,7 +43,7 @@ const MENU: [(&str, &str); 5] = [
     ("Add a task", "add"),
     ("Today", "today"),
     ("Dashboard", "board"),
-    ("Pomodoro", "pomodoro"),
+    ("Pomodoro timer", "pomodoro"),
     ("Quit", "quit"),
 ];
 

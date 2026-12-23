@@ -37,14 +37,14 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
             ui.set_width(ui.available_width() - 10.0);
             ui.horizontal_wrapped(|ui| {
                 leave = pill(ui, dress, ink, Some(Icon::Back), "Back", false);
-                if pill(ui, dress, ink, Some(Icon::Clock), "Focus on this", false) {
+                if pill(ui, dress, ink, Some(Icon::Clock), "Use the timer", false) {
                     world.focus_on(task);
                 }
             });
             ui.add_space(2.0);
             label(ui, dress, &item.text, 1.15, ink.text);
 
-            section(ui, dress, "When", ink);
+            section(ui, dress, "Date and reminder", ink);
             when_row(ui, world, win, dress, &mut item, ink, stamp);
             ui.horizontal_wrapped(|ui| {
                 let minute = item.due.and_then(|due| due.minute);
@@ -60,9 +60,13 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
                         item.set_due(day.map(|day| Due { day, minute }), stamp);
                     }
                 }
+                let picked = item.today == Some(today);
+                if pill(ui, dress, ink, Some(Icon::Sun), "On my Today list", picked) {
+                    item.today = (!picked).then_some(today);
+                }
             });
 
-            section(ui, dress, "Again", ink);
+            section(ui, dress, "Repeat", ink);
             ui.horizontal_wrapped(|ui| {
                 let day = item.due.map_or(today, |due| due.day);
                 for (name, repeat) in [
@@ -90,16 +94,12 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
                 }
             });
 
-            section(ui, dress, "How much it matters", ink);
+            section(ui, dress, "Priority", ink);
             ui.horizontal_wrapped(|ui| {
-                for (level, name) in [(0, "Normal"), (1, "! Important"), (2, "!! Urgent")] {
+                for (level, name) in [(0, "Normal"), (1, "Important"), (2, "Urgent")] {
                     if pill(ui, dress, ink, None, name, item.urgent == level) {
                         item.urgent = level;
                     }
-                }
-                let picked = item.today == Some(today);
-                if pill(ui, dress, ink, Some(Icon::Sun), "Do it today", picked) {
-                    item.today = (!picked).then_some(today);
                 }
             });
 
