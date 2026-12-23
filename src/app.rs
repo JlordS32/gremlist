@@ -30,6 +30,13 @@ fn lock(world: &Mutex<World>) -> MutexGuard<'_, World> {
 
 impl App {
     pub fn new(mut world: World, icon: Arc<IconData>, ctx: &Context) -> Self {
+        let shortcut = &mut world.data.settings.shortcut;
+        if !platform::SHORTCUTS
+            .iter()
+            .any(|(name, ..)| name == shortcut)
+        {
+            *shortcut = platform::SHORTCUTS[0].0.into();
+        }
         let desk = platform::Desk::new(ctx, &world.data.settings.shortcut);
         world.tray = desk.tray();
         Self {

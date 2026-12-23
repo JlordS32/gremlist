@@ -1,7 +1,7 @@
 pub const SHORTCUTS: [(&str, u32, u32); 5] = [
-    ("Ctrl+Alt+G", 1 | 2, 0x47),
     ("Ctrl+Alt+N", 1 | 2, 0x4E),
     ("Alt+Shift+G", 1 | 4, 0x47),
+    ("Alt+Shift+N", 1 | 4, 0x4E),
     ("Ctrl+Shift+Space", 2 | 4, 0x20),
     ("Off", 0, 0),
 ];

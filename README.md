@@ -8,7 +8,7 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 
 - **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another. Write tasks or plain text, with bold, italic, underline and strikethrough.
 - **Plain words become dates.** Type "send invoice friday 3pm" or "bins every monday". When it is due the note pops up and shakes, and its creature is not happy.
-- **Quick add** from any program with Ctrl+Alt+G. Type, press Enter, carry on.
+- **Quick add** from any program with Ctrl+Alt+N. Type, press Enter, carry on.
 - **The Today note** holds the few things you picked for today and asks about what was left over.
 - **Neglected notes go feral.** Ignore one for days and it grows moss, a web, and then teeth.
 - **The dashboard** shows every task from every note in one list, what you finished each day, with search, sorting by date, and pages for progress and a weekly review.

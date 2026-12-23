@@ -434,7 +434,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            shortcut: "Ctrl+Alt+G".into(),
+            shortcut: crate::platform::SHORTCUTS[0].0.into(),
             stay: true,
             sound: true,
             wild: true,

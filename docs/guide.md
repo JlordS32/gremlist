@@ -73,7 +73,7 @@ A note with something waiting in it goes feral when nobody touches it: moss afte
 
 ## Quick add
 
-Press Ctrl+Alt+G in any program. Type the task, press Enter, and carry on. It goes to Inbox. Tab picks another note, Shift+Enter adds it and stays open, Esc closes. The shortcut can be changed in Settings.
+Press Ctrl+Alt+N in any program. Type the task, press Enter, and carry on. It goes to Inbox. Tab picks another note, Shift+Enter adds it and stays open, Esc closes. The shortcut can be changed in Settings.
 
 ## Today
 
