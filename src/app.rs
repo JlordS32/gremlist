@@ -175,11 +175,12 @@ impl eframe::App for App {
             for win in &open {
                 world.keep_draft(*win);
             }
-            let seen = world.trouble.is_some();
-            if world.save_if_changed() || seen {
+            if world.save_if_changed() || world.quit_failed {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             } else {
                 world.quit = false;
+                world.quit_failed = true;
+                world.open(Win::Board);
                 ctx.request_repaint();
             }
             return;

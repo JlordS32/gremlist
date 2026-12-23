@@ -4,7 +4,7 @@ use eframe::egui::{self, Align2, Color32, Id, Rect, Ui, ViewportCommand, pos2, v
 use crate::{
     alive::{Walker, effects, keep_moving},
     dressup,
-    rows::{Ink, draft_row, task_row, undo_bar},
+    rows::{Ink, being_edited, draft_row, task_row, undo_bar},
     skin::Dress,
     timer::clock,
     widgets::{
@@ -75,6 +75,9 @@ pub fn show(ui: &mut Ui, world: &mut World) {
         vec2((area.width() * 0.28).clamp(180.0, 250.0), area.height()),
     );
     let main = Rect::from_min_max(pos2(side.right() + 12.0, area.top()), area.max);
+    let gap = Rect::from_min_max(side.right_top(), main.left_bottom());
+    ui.painter()
+        .rect_filled(gap, 0.0, palette.sky.gamma_multiply(0.9));
     for rect in [side, main] {
         chunky(
             ui.painter(),
@@ -435,6 +438,7 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 .tasks
                 .iter()
                 .filter(|t| t.done.is_none() || fresh.contains(&t.id))
+                .filter(|t| !t.text.trim().is_empty() || being_edited(ui, world, win, t.id))
                 .map(|t| t.id)
                 .collect();
             (n.id, n.name(), tasks)

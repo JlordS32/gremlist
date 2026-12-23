@@ -77,7 +77,7 @@ impl Store {
     pub fn save(&self, data: &Data) -> io::Result<()> {
         let main = self.folder.join("gremlist.json");
         let backup = self.folder.join("gremlist.backup.json");
-        if age(&backup).is_some_and(|age| age > DAY) {
+        if age(&backup).is_some_and(|age| age > DAY) && matches!(read(&main), Ok(Found::Good(_))) {
             let _ = fs::copy(&main, &backup);
         }
         let fresh = self.folder.join("gremlist.json.new");
@@ -167,6 +167,24 @@ mod tests {
                 .starts_with("damaged-")
         });
         assert!(kept);
+    }
+
+    #[test]
+    fn a_damaged_file_never_replaces_an_old_backup() {
+        let (folder, store) = fresh("old-backup");
+        store.save(&sample()).unwrap();
+        store.load().unwrap();
+        let backup = folder.join("gremlist.backup.json");
+        let old = std::time::SystemTime::now() - DAY * 3;
+        File::options()
+            .write(true)
+            .open(&backup)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        fs::write(folder.join("gremlist.json"), "{ oh no").unwrap();
+        store.save(&Data::default()).unwrap();
+        assert!(matches!(read(&backup), Ok(Found::Good(data)) if data == sample()));
     }
 
     #[test]

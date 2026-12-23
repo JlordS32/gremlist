@@ -95,7 +95,6 @@ pub fn task_row(
             .next()
             .map_or(0, |line| line.chars().count());
         write_at(ui, Id::unique(("task", win, new)), after_break);
-        world.live(win).fresh = Some(new);
         ui.ctx().request_repaint();
     }
     if focused && was_empty && ui.input(|i| i.key_pressed(Key::Backspace)) {
@@ -105,8 +104,9 @@ pub fn task_row(
         world.delete_task(win, task, time);
         return Some(row);
     }
-    let fresh = world.live(win).fresh.take_if(|new| *new == task).is_some();
-    if !focused && !fresh && was_empty && text.is_empty() && world.live(win).focus.is_none() {
+    if focused {
+        world.live(win).editing = Some(task);
+    } else if world.live(win).editing.take_if(|t| *t == task).is_some() && text.is_empty() {
         world.delete_task(win, task, time);
         return Some(row);
     }
@@ -187,6 +187,14 @@ pub fn task_row(
         }
     }
     Some(row)
+}
+
+pub fn being_edited(ui: &Ui, world: &World, win: Win, task: u64) -> bool {
+    ui.memory(|m| m.has_focus(Id::unique(("task", win, task))))
+        || world
+            .live
+            .get(&win)
+            .is_some_and(|live| live.editing == Some(task))
 }
 
 fn write_at(ui: &Ui, id: Id, spot: usize) {

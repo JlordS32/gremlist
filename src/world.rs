@@ -62,7 +62,7 @@ pub struct Live {
     pub draft: String,
     pub draft_note: Option<u64>,
     pub focus: Option<(u64, bool)>,
-    pub fresh: Option<u64>,
+    pub editing: Option<u64>,
     pub focus_draft: bool,
     pub ticked: HashMap<u64, f64>,
     pub sparks: Vec<Spark>,
@@ -88,6 +88,7 @@ pub struct World {
     pub look_name: String,
     pub raise: Option<Win>,
     pub quit: bool,
+    pub quit_failed: bool,
     pub trouble: Option<String>,
     pub starts_with_pc: bool,
     pub notice: Option<String>,
@@ -154,6 +155,7 @@ impl World {
             look_name: String::new(),
             raise: None,
             quit: false,
+            quit_failed: false,
             trouble: None,
             starts_with_pc: platform::starts_with_pc(),
             notice,
@@ -172,6 +174,11 @@ impl World {
             let (note, text) = (live.draft_note, std::mem::take(&mut live.draft));
             self.add_lines(note, &text);
         }
+        if let Win::Note(id) = win
+            && let Some(note) = self.data.note_mut(id)
+        {
+            note.tasks.retain(|t| !t.text.trim().is_empty());
+        }
     }
 
     pub fn save_if_changed(&mut self) -> bool {
@@ -189,6 +196,7 @@ impl World {
             Ok(()) => {
                 self.saved = self.data.clone();
                 self.trouble = None;
+                self.quit_failed = false;
                 true
             }
             Err(why) => {
@@ -322,7 +330,10 @@ impl World {
         if lines.is_empty() {
             return;
         }
-        let known = note.filter(|id| self.data.note(*id).is_some());
+        let inbox = self.data.notes.iter().find(|n| n.title.trim() == INBOX);
+        let known = note
+            .filter(|id| self.data.note(*id).is_some())
+            .or(inbox.map(|n| n.id));
         let note = known.unwrap_or_else(|| {
             let id = self.data.add_note(self.data.new_look.clone(), None);
             if let Some(note) = self.data.note_mut(id) {
