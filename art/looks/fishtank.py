@@ -8,7 +8,7 @@ THEME = common.theme(
     (4, False, 5),
     ("swim", 4),
     ("#0d4766", "#effdff", "#8cc4d6", "#ff9f43", "#d6fbff", "#06263c", "#e4fbff", "#0d4766", "#effdff"),
-    ("Name your tank", "What's swimming about?", "Just water.", "Gone fishing", ["Blub!", "Splish!", "Fin-ished"], "Deep dive", "Come up for air"),
+    ("Name your tank", "Add a task", "Just water.", "Gone fishing", ["Blub!", "Splish!", "Fin-ished"], "Deep dive", "Come up for air"),
 )
 
 W, H = 56, 58

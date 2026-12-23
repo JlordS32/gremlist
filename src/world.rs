@@ -396,6 +396,7 @@ impl World {
         self.search.clear();
         let live = self.live(Win::Board);
         live.look_into(None);
+        live.picking = false;
         self.tuning = false;
         self.looks_opened += u64::from(page == Page::Looks);
     }

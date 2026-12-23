@@ -8,7 +8,7 @@ THEME = common.theme(
     (2, False, 6),
     ("rise", 7),
     ("#e9f0c8", "#1c2a14", "#55663a", "#7b2fa8", "#d8ff8a", "#12201c", "#e6ffc4", "#2a1c38", "#eadcff"),
-    ("Name this brew", "What goes in the pot?", "The pot is empty. Ribbit.", "Boiled", ["Hex yeah", "Toad-ally", "Double bubble", "Eye of done"], "Brewing", "Lick a toad"),
+    ("Name this brew", "Add a task", "The pot is empty. Ribbit.", "Boiled", ["Hex yeah", "Toad-ally", "Double bubble", "Eye of done"], "Brewing", "Lick a toad"),
 )
 THEME["unlock"] = 10
 

@@ -274,7 +274,12 @@ fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 ui.horizontal(|ui| {
                     label(ui, dress, name, 0.95, ink);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(egui::DragValue::new(value).range(range).suffix(unit));
+                        ui.add(
+                            egui::DragValue::new(value)
+                                .range(range)
+                                .suffix(unit)
+                                .update_while_editing(false),
+                        );
                     });
                 });
             }
@@ -300,7 +305,7 @@ fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
             if choice(ui, Icon::Clock, sound) {
                 pomo.sound = !pomo.sound;
             }
-            if pomo.task.is_some() && choice(ui, Icon::Minus, "Remove this task from the timer") {
+            if pomo.task.is_some() && choice(ui, Icon::Minus, "Remove task") {
                 pomo.task = None;
             }
             if choice(ui, Icon::Brush, "Change look") {

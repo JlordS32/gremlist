@@ -598,14 +598,13 @@ fn header(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) 
                 }
             }
             if let Some(id) = world.filter {
-                ui.add_space(10.0);
-                on_desktop(ui, world, dress, ink, Win::Note(id));
+                ui.end_row();
                 if pill(ui, dress, ink, Some(Icon::Brush), "Change look", false) {
                     world.go(Page::Looks, None);
                     world.target = Target::Note(id);
                 }
                 let sure = world.live(Win::Board).sure;
-                let words = if sure { "Sure?" } else { "Delete" };
+                let words = if sure { "Delete it?" } else { "Delete" };
                 if pill(ui, dress, ink, Some(Icon::Bin), words, sure) {
                     if sure {
                         world.delete_note(id, ui.input(|i| i.time));
@@ -614,6 +613,7 @@ fn header(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) 
                 } else if ui.input(|i| i.pointer.any_click()) {
                     world.live(Win::Board).sure = false;
                 }
+                on_desktop(ui, world, dress, ink, Win::Note(id));
             } else if page == Page::Todo && !searching {
                 ui.add_space(10.0);
                 label(ui, dress, "Sort by", 0.9, ink.faint);

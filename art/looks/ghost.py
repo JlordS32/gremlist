@@ -8,7 +8,7 @@ THEME = common.theme(
     (1, True, 5),
     ("rise", 6),
     ("#e8ebff", "#23203a", "#716e98", "#7a4dff", "#3a2f6b", "#141230", "#e8ecff", "#252150", "#e8ecff"),
-    ("Name this haunting", "What still haunts you?", "Nothing here. Suspicious.", "At peace", ["Boo-tiful", "Exorcised", "Rest in peace"], "Haunting hour", "Back to the crypt"),
+    ("Name this haunting", "Add a task", "Nothing here. Suspicious.", "At peace", ["Boo-tiful", "Exorcised", "Rest in peace"], "Haunting hour", "Back to the crypt"),
 )
 
 W, H = 56, 52

@@ -9,7 +9,7 @@ use crate::{
     rows::{Ink, draft_row, task_row},
     skin::Dress,
     stats, styling, when,
-    widgets::{Icon, icon_for, icon_size, label, one_line, pill},
+    widgets::{Icon, label, one_line, pill, tick_box},
     world::{INBOX, Win, World, now},
 };
 
@@ -54,7 +54,14 @@ pub fn plan(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink) 
                 let long = when::date(today).format("%A %-d %B").to_string();
                 label(ui, dress, &long, 0.85, ink.faint);
                 ui.add_space(2.0);
-            } else {
+            }
+            let some = !tasks(world, |t| t.may_be_picked(today)).is_empty();
+            if some && world.live(win).picking {
+                leftovers(ui, world, dress, ink, today);
+                choose(ui, world, win, dress, ink, today);
+                return;
+            }
+            if !sheet {
                 add_box(ui, world, dress, ink, inbox);
             }
             leftovers(ui, world, dress, ink, today);
@@ -82,7 +89,7 @@ pub fn plan(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink) 
                 label(ui, dress, &dress.spec.words.done, 0.95, ink.faint);
             }
             ui.add_space(6.0);
-            pick(ui, world, win, dress, ink, today);
+            after(ui, world, win, dress, ink, today);
             if sheet {
                 blank(ui, world, win);
             }
@@ -153,78 +160,48 @@ fn line(ui: &mut Ui, dress: &Dress, text: &str, ink: &Ink) -> Rect {
     rect
 }
 
-fn pick(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, today: i32) {
-    let picking = world.live(win).picking;
-    let others = tasks(world, |t| {
-        t.open() && !t.sleeping(today) && !t.for_today(today) && !t.left_over(today)
-    });
+fn after(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, today: i32) {
+    let any = world.data.notes.iter().flat_map(|n| &n.tasks);
+    let others = any
+        .filter(|t| t.may_be_picked(today) && !t.for_today(today))
+        .count();
     let movable = tasks(world, |t| t.open() && t.today == Some(today));
     ui.horizontal_wrapped(|ui| {
-        if !others.is_empty() {
-            let words = if picking {
-                "Done choosing"
-            } else {
-                "Choose from my tasks"
-            };
-            if pill(ui, dress, ink, None, words, picking) {
-                world.live(win).picking = !picking;
-            }
+        if others > 0 && pill(ui, dress, ink, None, "Choose from my tasks", false) {
+            world.live(win).picking = true;
         }
-        if !movable.is_empty()
-            && !picking
-            && pill(ui, dress, ink, None, "Move unfinished to tomorrow", false)
-        {
+        if !movable.is_empty() && pill(ui, dress, ink, None, "Move unfinished to tomorrow", false) {
             let time = ui.input(|i| i.time);
             let tasks: Vec<_> = movable.iter().map(|(_, task)| *task).collect();
             world.plan_for(win, &tasks, today + 1, time);
         }
     });
-    if !picking {
-        return;
-    }
-    let mut others: Vec<_> = others
+}
+
+fn choose(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, today: i32) {
+    label(ui, dress, "What do you want to do today?", 1.0, ink.text);
+    ui.add_space(2.0);
+    let mut all: Vec<_> = tasks(world, |t| t.may_be_picked(today))
         .into_iter()
         .filter_map(|(_, task)| {
             let item = world.data.task(task)?;
             let day = item.due.map_or(i32::MAX, |due| due.day);
-            Some((
-                Reverse(item.urgent),
-                day,
-                task,
-                item.text.clone(),
-                item.today,
-            ))
+            let picked = item.today == Some(today);
+            Some((Reverse(item.urgent), day, task, item.text.clone(), picked))
         })
         .collect();
-    others.sort_by_key(|(urgent, day, ..)| (*urgent, *day));
-    let step = icon_size(ui, dress);
-    for (.., task, text, planned) in others.into_iter().take(60) {
-        let galley = one_line(
-            ui,
-            &text,
-            dress.font(0.95),
-            ink.text,
-            ui.available_width() - step - 8.0,
-        );
-        let tall = step.max(galley.size().y);
-        let size = vec2(ui.available_width(), tall);
-        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-        let spot = pos2(rect.left() + step / 2.0, rect.center().y);
-        let shade = if planned.is_some() {
-            ink.faint
-        } else {
-            ink.text
-        };
-        let plus = icon_for(ui, dress, task, Icon::Plus, spot, shade, "Do this today");
-        let at = pos2(
-            rect.left() + step + 6.0,
-            rect.center().y - galley.size().y / 2.0,
-        );
-        ui.painter().galley(at, galley, ink.text);
-        if (plus.clicked() || response.clicked())
+    all.sort_by_key(|(urgent, day, ..)| (*urgent, *day));
+    for (.., task, text, picked) in all.into_iter().take(60) {
+        let mut on = picked;
+        ui.push_id(task, |ui| tick_box(ui, dress, ink, &mut on, &text));
+        if on != picked
             && let Some(item) = world.data.task_mut(task)
         {
-            item.today = Some(today);
+            item.today = on.then_some(today);
         }
+    }
+    ui.add_space(4.0);
+    if pill(ui, dress, ink, None, "Done choosing", true) {
+        world.live(win).picking = false;
     }
 }

@@ -78,7 +78,7 @@ Silhouettes can be odd: ears, drips, wavy hems and torn paper all belong in the 
   },
   "words": {
     "title": "Name this haunting",
-    "task": "What still haunts you?",
+    "task": "Add a task",
     "empty": "Nothing here. Suspicious.",
     "done": "At peace",
     "cheers": ["Boo-tiful", "Exorcised", "Rest in peace"],

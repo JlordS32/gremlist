@@ -68,7 +68,7 @@
   },
   "words": {
     "title": "Name this brew",
-    "task": "What goes in the pot?",
+    "task": "Add a task",
     "empty": "The pot is empty. Ribbit.",
     "done": "Boiled",
     "cheers": [

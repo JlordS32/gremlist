@@ -173,6 +173,10 @@ impl Task {
         self.due.is_some_and(|due| due.day <= today)
     }
 
+    pub fn may_be_picked(&self, today: i32) -> bool {
+        self.open() && !self.sleeping(today) && !self.left_over(today) && !self.due_by(today)
+    }
+
     pub fn left_over(&self, today: i32) -> bool {
         self.open() && self.today.is_some_and(|day| day < today) && !self.due_by(today)
     }
@@ -367,9 +371,8 @@ impl Pomodoro {
             return;
         }
         match &mut self.ends {
-            Some(ends) => *ends = (*ends).min(now + length),
-            None if self.left == before => self.left = length,
-            None => self.left = self.left.min(length),
+            Some(ends) => *ends = now + (*ends - now + length - before).max(60_000),
+            None => self.left = (self.left + length - before).max(60_000),
         }
     }
 
@@ -959,12 +962,12 @@ mod tests {
         let before = pomo.length(Phase::Focus);
         pomo.focus = 5;
         pomo.length_changed(before, minute);
-        assert_eq!(pomo.ends, Some(6 * minute));
+        assert_eq!(pomo.ends, Some(5 * minute));
 
-        pomo.toggle(3 * minute);
+        pomo.toggle(2 * minute);
         let before = pomo.length(Phase::Focus);
         pomo.short = 9;
-        pomo.length_changed(before, 3 * minute);
+        pomo.length_changed(before, 2 * minute);
         assert_eq!(pomo.left, 3 * minute);
     }
 

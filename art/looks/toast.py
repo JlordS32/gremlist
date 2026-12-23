@@ -8,7 +8,7 @@ THEME = common.theme(
     (7, False, 5),
     ("rise", 3),
     ("#fce9b6", "#45260d", "#8d6732", "#c23a2b", "#5a3206", "#3b2417", "#ffeec4", "#5c3a22", "#ffeec4"),
-    ("Name this slice", "What's on your plate?", "Crumbs only.", "Eaten", ["Yum!", "Toasted!", "Butter believe it"], "Now toasting", "Butter break"),
+    ("Name this slice", "Add a task", "Crumbs only.", "Eaten", ["Yum!", "Toasted!", "Butter believe it"], "Now toasting", "Butter break"),
 )
 
 W, H = 56, 56

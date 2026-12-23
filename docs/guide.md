@@ -82,7 +82,7 @@ Press Ctrl+Alt+N in any program. Type the task, press Enter, and carry on. It go
 
 The Today note shows the tasks you picked for today and everything due or late. It is a page in the dashboard and also a note you can put on the desktop, from that page or from a note's menu.
 
-- **Choose from my tasks** lists the rest. Click one to add it.
+- **Choose from my tasks** lists your tasks with a tick box each. Tick what you want to do today, then press Done choosing.
 - **Move unfinished to tomorrow** moves what you picked and did not finish. Those tasks stand under Tomorrow until then.
 - The next day, unfinished ones ask: Today, Tomorrow or Let go.
 - A task typed here goes to Inbox and into today, unless you type another date.
@@ -141,7 +141,7 @@ Open Settings, tick "Show my tasks on my phone" and scan the code with the phone
 
 ## Pomodoro
 
-Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound.
+Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound. A new length counts from when the round began, so ten minutes in, changing 25 to 40 leaves 30.
 
 To count pomodoros for a task, point at the task and press play, or choose Start the timer in its details. The pomodoro starts at once.
 

@@ -8,7 +8,7 @@ THEME = common.theme(
     (8, False, 5),
     ("drift", 4),
     ("#e2d3a8", "#2b0c1e", "#80585a", "#a01848", "#ffe6b8", "#190a1c", "#f4e4bc", "#47172f", "#f4e4bc"),
-    ("Speak its true name", "What must be fed?", "It hungers.", "Devoured", ["DELICIOUS", "MORE.", "The void thanks you"], "The ritual", "It slumbers"),
+    ("Speak its true name", "Add a task", "It hungers.", "Devoured", ["DELICIOUS", "MORE.", "The void thanks you"], "The ritual", "It slumbers"),
 )
 
 W, H = 56, 66

@@ -8,7 +8,7 @@ THEME = common.theme(
     (1, True, 5),
     ("rise", 6),
     ("#efffd8", "#14261c", "#4c6a50", "#0f7f70", "#1a2038", "#0b1030", "#f0f4ff", "#1c2248", "#f0f4ff"),
-    ("Name this mission", "What needs beaming up?", "Houston, we have no tasks.", "Abducted", ["Moo-ston, done", "Udderly stellar", "Holy cow", "Beamed!"], "Liftoff", "Graze in peace"),
+    ("Name this mission", "Add a task", "Houston, we have no tasks.", "Abducted", ["Moo-ston, done", "Udderly stellar", "Holy cow", "Beamed!"], "Liftoff", "Graze in peace"),
 )
 THEME["unlock"] = 25
 

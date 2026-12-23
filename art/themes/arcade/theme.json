@@ -68,7 +68,7 @@
   },
   "words": {
     "title": "Enter player name",
-    "task": "Next mission?",
+    "task": "Add a task",
     "empty": "Insert coin.",
     "done": "Cleared",
     "cheers": [

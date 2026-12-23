@@ -8,7 +8,7 @@ THEME = common.theme(
     (5, False, 6),
     ("twinkle", 5),
     ("#1d2a5e", "#f6f3e2", "#9fabdf", "#ffd23f", "#ffe9a8", "#101634", "#f6f3e2", "#2b2350", "#ffe9a8"),
-    ("Name your quest", "What is thy next deed?", "The realm is at peace.", "Slain", ["Quest complete!", "+100 XP", "Level up!"], "Into battle", "Rest at the inn"),
+    ("Name your quest", "Add a task", "The realm is at peace.", "Slain", ["Quest complete!", "+100 XP", "Level up!"], "Into battle", "Rest at the inn"),
 )
 
 W, H = 48, 54

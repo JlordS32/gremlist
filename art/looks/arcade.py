@@ -8,7 +8,7 @@ THEME = common.theme(
     (5, False, 6),
     ("fall", 5),
     ("#0c1022", "#d4ffe4", "#6f93a8", "#ff2e88", "#8ffbff", "#0b0620", "#eafcff", "#22104a", "#8ffbff"),
-    ("Enter player name", "Next mission?", "Insert coin.", "Cleared", ["Combo!", "Perfect!", "1UP"], "Stage start", "Bonus round"),
+    ("Enter player name", "Add a task", "Insert coin.", "Cleared", ["Combo!", "Perfect!", "1UP"], "Stage start", "Bonus round"),
 )
 
 W, H = 56, 58

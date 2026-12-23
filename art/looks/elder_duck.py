@@ -10,7 +10,7 @@ THEME = common.theme(
     (2, True, 5),
     ("swim", 6),
     ("#1a1230", "#f6f0c0", "#a99cd0", "#ffd23f", "#2a1406", "#0a0618", "#f6f0c0", "#24143c", "#f6f0c0"),
-    ("Name the unnameable", "What must be offered?", "The void quacks softly.", "Consumed", ["QUACK.", "It is pleased", "It saw that", "Squeak of doom"], "It awakens", "It slumbers"),
+    ("Name the unnameable", "Add a task", "The void quacks softly.", "Consumed", ["QUACK.", "It is pleased", "It saw that", "Squeak of doom"], "It awakens", "It slumbers"),
 )
 THEME["unlock"] = 100
 

@@ -8,7 +8,7 @@ THEME = common.theme(
     (1, True, 5),
     ("drift", 4),
     ("#f1efe2", "#141418", "#69665c", "#8a2be2", "#ffffff", "#008080", "#ffffff", "#c0c0c0", "#10102a"),
-    ("Untitled - Cursed", "C:\\> what next_", "0 file(s) found. Or are they?", "Deleted", ["OK", "It knows.", "Illegal operation"], "Do not turn off", "Screensaver time"),
+    ("Untitled - Cursed", "Add a task", "0 file(s) found. Or are they?", "Deleted", ["OK", "It knows.", "Illegal operation"], "Do not turn off", "Screensaver time"),
 )
 
 W, H = 56, 50

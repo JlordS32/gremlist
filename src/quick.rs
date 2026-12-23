@@ -55,7 +55,7 @@ pub fn show(ui: &mut Ui, world: &mut World) {
             .lock_focus(true)
             .font(dress.font(1.25))
             .hint_text(
-                egui::RichText::new("What needs doing?")
+                egui::RichText::new("Add a task")
                     .font(dress.font(1.25))
                     .color(ink.faint),
             )

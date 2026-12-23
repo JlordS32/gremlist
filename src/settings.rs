@@ -113,7 +113,7 @@ fn phone(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
         let words = if world.phone.no_network {
             "This PC is not on a network."
         } else {
-            "Could not open the page. Turn it off and on again."
+            "Starting. If no code shows up here in a few seconds, turn it off and on again."
         };
         label(ui, dress, words, 0.85, ink.faint);
         ui.add_space(8.0);

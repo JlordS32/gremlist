@@ -10,7 +10,7 @@ THEME = common.theme(
     (5, False, 5),
     ("rise", 6),
     ("#e9f9c9", "#173019", "#56764a", "#2f9e2c", "#0e2a10", "#0e1d14", "#e4ffd0", "#1b3a20", "#e4ffd0"),
-    ("Name this ooze", "What's festering?", "Squeaky clean. Gross.", "Dissolved", ["Splat!", "Gloop!", "Delicious"], "Ooze mode", "Go flop"),
+    ("Name this ooze", "Add a task", "Squeaky clean. Gross.", "Dissolved", ["Splat!", "Gloop!", "Delicious"], "Ooze mode", "Go flop"),
 )
 
 W, H = 56, 58

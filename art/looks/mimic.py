@@ -8,7 +8,7 @@ THEME = common.theme(
     (2, False, 6),
     ("twinkle", 6),
     ("#fbeec2", "#2c140c", "#76502a", "#a8223c", "#fff1c4", "#1c0d14", "#ffeac0", "#33141f", "#ffe3b8"),
-    ("Name your treasure", "Feed me a task", "So hungry. So empty.", "Devoured", ["CHOMP", "Delicious", "*burp*", "More. MORE."], "Lurking", "Digesting"),
+    ("Name your treasure", "Add a task", "So hungry. So empty.", "Devoured", ["CHOMP", "Delicious", "*burp*", "More. MORE."], "Lurking", "Digesting"),
 )
 THEME["unlock"] = 50
 

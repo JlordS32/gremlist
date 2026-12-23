@@ -8,7 +8,7 @@ THEME = common.theme(
     (10, False, 5),
     ("drift", 3),
     ("#fff1e0", "#35222e", "#93707a", "#e8557e", "#ffe3ec", "#2a2238", "#f8ecff", "#43365a", "#f8ecff"),
-    ("Name this nap spot", "Hooman, do what?", "Time for a nap.", "Knocked off", ["Purrfect!", "Meow!", "Yeet!"], "Hooman works", "Mandatory nap"),
+    ("Name this nap spot", "Add a task", "Time for a nap.", "Knocked off", ["Purrfect!", "Meow!", "Yeet!"], "Hooman works", "Mandatory nap"),
 )
 
 W, H = 56, 68

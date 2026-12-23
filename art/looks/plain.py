@@ -8,7 +8,7 @@ THEME = common.theme(
     (2, False, 5),
     ("drift", 0),
     ("#262b27", "#eef4ea", "#9aa89a", "#6fd06a", "#102414", "#161b18", "#e4eee0", "#242b26", "#e4eee0"),
-    ("New list", "What needs doing?", "All clear.", "Done", ["Nice one", "Done and done", "Ticked"], "Focus", "Snack break"),
+    ("New list", "Add a task", "All clear.", "Done", ["Nice one", "Done and done", "Ticked"], "Focus", "Snack break"),
 )
 
 W, H = 40, 46
