@@ -21,6 +21,8 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 
 ![The Today note, a reminder and a feral note](docs/images/today.png)
 
+![Three of the looks you win by finishing tasks: a duck, a space cow and a mimic](docs/images/unlocks.png)
+
 ![Six more ordinary looks](docs/images/neutral.png)
 
 ![The Progress page and a note with styled text](docs/images/progress.png)

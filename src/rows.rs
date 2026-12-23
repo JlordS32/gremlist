@@ -423,8 +423,16 @@ fn facts(item: &Task, stamp: i64) -> String {
     let mut parts = Vec::new();
     if item.open() {
         parts.extend(item.due.map(|due| {
-            let late = if due.is_late(stamp) { "Late, " } else { "" };
-            format!("{late}{}", due.say(today))
+            let said = due.say(today);
+            if due.is_late(stamp) {
+                format!(
+                    "Late, {}",
+                    said.replace("Today", "today")
+                        .replace("Yesterday", "yesterday")
+                )
+            } else {
+                said
+            }
         }));
         parts.extend(item.repeat.map(when::Repeat::say));
         if item.snooze.is_some() {

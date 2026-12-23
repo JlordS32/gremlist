@@ -42,6 +42,14 @@ A PNG that is supplied works as in any other look and needs its section in `them
 
 Two extra colours are read by smooth looks: `strip` for the bar at the top of a note (`accent` if left out) and `line` for thin borders.
 
+## Looks you win
+
+`"unlock": 25` in `theme.json` keeps a look locked until that many tasks have been finished. Until then Dress up shows its shape in one colour with how many are left to go. Leave it out and the look is open from the start. Four built-in looks use it: `bog-witch` (10), `space-cow` (25), `mimic` (50) and `elder-duck` (100).
+
+## Feral art
+
+`art/feral/` holds what grows on a neglected note, shared by every pixel look: `moss.png` along the top, `web.png` in the corner, then `teeth.png` along the bottom and `eyes.png` above them. `art/feral.py` draws them. Smooth looks fade instead.
+
 ## The nine-slice
 
 `slice` is `[left, top, right, bottom]` in pixels. Corners are drawn once. The edges and the centre are repeated, never stretched. The app shrinks the drawn note to a whole number of repeats, so nothing is cut off. Keep the repeating middle between 4 and 16 pixels wide and tall.
