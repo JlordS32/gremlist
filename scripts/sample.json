@@ -1,0 +1,141 @@
+{
+ "next_id": 100,
+ "notes": [
+  {
+   "id": 1,
+   "title": "Today",
+   "look": {
+    "theme": "ghost",
+    "weird": 2
+   },
+   "place": {
+    "open": true,
+    "on_top": false,
+    "pos": [
+     690,
+     10
+    ],
+    "size": [
+     300,
+     330
+    ]
+   },
+   "tasks": [
+    {
+     "id": 2,
+     "text": "Email the client",
+     "done": 1766400000000
+    },
+    {
+     "id": 3,
+     "text": "Fix the login bug",
+     "done": null
+    },
+    {
+     "id": 4,
+     "text": "Call the bank",
+     "done": null
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Groceries",
+   "look": {
+    "theme": "toast",
+    "weird": 2
+   },
+   "place": {
+    "open": true,
+    "on_top": false,
+    "pos": [
+     20,
+     420
+    ],
+    "size": [
+     300,
+     330
+    ]
+   },
+   "tasks": [
+    {
+     "id": 6,
+     "text": "Bread",
+     "done": null
+    },
+    {
+     "id": 7,
+     "text": "Jam",
+     "done": 1766400000000
+    },
+    {
+     "id": 8,
+     "text": "Butter",
+     "done": null
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Ooze",
+   "look": {
+    "theme": "slime",
+    "weird": 3
+   },
+   "place": {
+    "open": true,
+    "on_top": false,
+    "pos": [
+     340,
+     420
+    ],
+    "size": [
+     300,
+     330
+    ]
+   },
+   "tasks": [
+    {
+     "id": 10,
+     "text": "Mop up",
+     "done": null
+    },
+    {
+     "id": 11,
+     "text": "Splat",
+     "done": 1766400000000
+    }
+   ]
+  }
+ ],
+ "board_look": {
+  "theme": "quest"
+ },
+ "board_place": {
+  "pos": [
+   20,
+   20
+  ],
+  "size": [
+   640,
+   440
+  ]
+ },
+ "pomodoro": {
+  "look": {
+   "theme": "arcade"
+  },
+  "place": {
+   "open": true,
+   "on_top": true,
+   "pos": [
+    720,
+    330
+   ],
+   "size": [
+    270,
+    430
+   ]
+  }
+ }
+}

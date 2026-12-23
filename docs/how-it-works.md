@@ -44,6 +44,10 @@ Notes are drawn at a whole number of screen pixels for each art pixel, and shrin
 
 `cargo test` covers the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, and text contrast across colour settings.
 
+## Checking it on real Windows
+
+Every push runs the tests on a GitHub Windows machine, then `scripts/screenshots.ps1` starts Gremlist there with the made-up notes in `scripts/sample.json`, takes pictures, lists its windows and measures its processor use. The pictures are in the run's `screenshots` file. That machine has no graphics card, so the script puts [Mesa](https://github.com/pal1000/mesa-dist-win) beside the program. People using Gremlist never need that.
+
 ## Releases
 
 Raise the version in `Cargo.toml` and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the zip.

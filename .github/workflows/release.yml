@@ -12,6 +12,18 @@ jobs:
       - uses: actions/checkout@v4
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Screenshots
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/screenshots.ps1
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
       - name: Pack
         shell: pwsh
         run: |
