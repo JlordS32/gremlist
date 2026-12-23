@@ -9,6 +9,7 @@ mod feral;
 mod marks;
 mod model;
 mod note;
+mod phone;
 mod platform;
 mod quick;
 mod review;

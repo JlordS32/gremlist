@@ -105,7 +105,18 @@ Closing the dashboard leaves your notes and the pomodoro on the desktop. To brin
 
 ## Settings
 
-The gear at the top of the dashboard: the shortcut, staying awake when every window is closed, the reminder sound, opening Today each morning, feral notes, and Start with Windows, which opens your notes without the dashboard when you sign in.
+The gear at the top of the dashboard: the shortcut, staying awake when every window is closed, the reminder sound, opening Today each morning, feral notes, tasks on your phone, and Start with Windows, which opens your notes without the dashboard when you sign in.
+
+## On your phone
+
+Open Settings, tick "Show my tasks on my phone" and scan the code with the phone's camera. The page shows today's tasks and every note in its own look. You can tick tasks and add new ones, with dates in plain words as on the PC. Changes show on both within a few seconds. To keep it handy, choose "Add to Home screen" in the phone's browser.
+
+- The phone must be on the same Wi-Fi, and the PC must be on with Gremlist running.
+- The first time, Windows may ask whether Gremlist may use the network. Allow private networks. If the page does not open, check that Windows calls your Wi-Fi a private network.
+- Anyone on your Wi-Fi who has the code can see and change your tasks. "Make a new code" locks out every phone that used the old one.
+- The page is not encrypted beyond your Wi-Fi's own password, so leave it off on a public or shared network.
+- If the page stops working after the router restarts, the PC may have a new address. Scan the code again.
+- The page cannot delete tasks, change dates or change looks.
 
 ## Pomodoro
 

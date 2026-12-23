@@ -419,19 +419,13 @@ impl Skins {
             .unwrap_or(&self.themes[0])
     }
 
-    pub fn dress(&mut self, ctx: &egui::Context, look: &Look) -> Dress {
-        let id = self.theme(&look.theme).id.clone();
-        let spec = self.specs[&id].clone();
-        let pick = |choice: &Option<String>| choice.clone().unwrap_or_else(|| id.clone());
-        let critter_id = pick(&look.critter);
-        let drift_id = pick(&look.drift);
-        let tick_id = pick(&look.tick);
-        let scene_id = pick(&look.scene);
-        let scene = self.theme(&scene_id).spec.colors.clone();
-        let font_id = look.font.as_deref().unwrap_or(&spec.font);
-        let font = FONTS.iter().find(|f| f.0 == font_id).unwrap_or(&FONTS[0]);
-        let ppp = ctx.pixels_per_point();
-
+    pub fn palette(&self, look: &Look) -> Palette {
+        let theme = self.theme(&look.theme);
+        let spec = &theme.spec;
+        let scene = &self
+            .theme(look.scene.as_ref().unwrap_or(&theme.id))
+            .spec
+            .colors;
         let shade = |hex: &str| shift(Color32::from_hex(hex).unwrap_or(Color32::GRAY), look);
         let paper = shade(&spec.colors.paper);
         let ink = match look.ink {
@@ -440,7 +434,7 @@ impl Skins {
         };
         let sky = shade(&scene.sky);
         let panel = shade(&scene.panel);
-        let bar = if let Some(art) = self.theme(&id).art.get(&Part::Frame) {
+        let bar = if let Some(art) = theme.art.get(&Part::Frame) {
             let [_, y, _, tall] = spec.frame.bar;
             let across = art.width() / spec.frame.frames / 2;
             let [r, g, b, _] = art
@@ -454,7 +448,7 @@ impl Skins {
             Some(line) => shade(line),
             None => paper.lerp_to_gamma(ink, 0.15),
         };
-        let palette = Palette {
+        Palette {
             bar,
             line,
             paper,
@@ -466,7 +460,21 @@ impl Skins {
             sky_ink: readable(shade(&scene.sky_ink), sky, 4.5),
             panel,
             panel_ink: readable(shade(&scene.panel_ink), panel, 4.5),
-        };
+        }
+    }
+
+    pub fn dress(&mut self, ctx: &egui::Context, look: &Look) -> Dress {
+        let id = self.theme(&look.theme).id.clone();
+        let spec = self.specs[&id].clone();
+        let pick = |choice: &Option<String>| choice.clone().unwrap_or_else(|| id.clone());
+        let critter_id = pick(&look.critter);
+        let drift_id = pick(&look.drift);
+        let tick_id = pick(&look.tick);
+        let scene_id = pick(&look.scene);
+        let font_id = look.font.as_deref().unwrap_or(&spec.font);
+        let font = FONTS.iter().find(|f| f.0 == font_id).unwrap_or(&FONTS[0]);
+        let ppp = ctx.pixels_per_point();
+        let palette = self.palette(look);
         Dress {
             critter_spec: self.theme(&critter_id).spec.critter.clone(),
             drift_spec: self.theme(&drift_id).spec.drift.clone(),

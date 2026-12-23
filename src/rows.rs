@@ -418,7 +418,7 @@ pub fn draft_row(
     live.draft_marks = marks;
 }
 
-fn facts(item: &Task, stamp: i64) -> String {
+pub fn facts(item: &Task, stamp: i64) -> String {
     let today = when::day_of(stamp);
     let mut parts = Vec::new();
     if item.open() {

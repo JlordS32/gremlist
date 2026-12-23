@@ -130,6 +130,7 @@ pub struct World {
     pub rang: Vec<Win>,
     pub tray: bool,
     pub shortcut_taken: bool,
+    pub phone: crate::phone::Doing,
     focus_since: Option<(i64, Option<u64>)>,
     saved: Data,
 }
@@ -149,6 +150,13 @@ pub fn dice(seed: u64) -> u64 {
 
 pub fn unit(seed: u64) -> f32 {
     (dice(seed) % 10_000) as f32 / 10_000.0
+}
+
+fn full_lines(text: &str, marks: &Marks) -> Vec<Line> {
+    lines(text, marks)
+        .into_iter()
+        .filter(|line| !line.text.is_empty())
+        .collect()
 }
 
 impl World {
@@ -206,6 +214,7 @@ impl World {
             rang: Vec::new(),
             tray: false,
             shortcut_taken: false,
+            phone: crate::phone::Doing::default(),
             focus_since: None,
         };
         if world.starts_with_pc {
@@ -384,10 +393,18 @@ impl World {
     }
 
     pub fn add_lines(&mut self, win: Win, note: Option<u64>, text: &str, marks: &Marks) {
-        let lines: Vec<Line> = lines(text, marks)
-            .into_iter()
-            .filter(|line| !line.text.is_empty())
-            .collect();
+        let lines = full_lines(text, marks);
+        if !lines.is_empty() {
+            let literal = std::mem::take(&mut self.live(win).literal);
+            self.write_down(note, lines, literal, win == Win::Today);
+        }
+    }
+
+    pub fn add_from_phone(&mut self, note: Option<u64>, text: &str, for_today: bool) {
+        self.write_down(note, full_lines(text, &Marks::default()), false, for_today);
+    }
+
+    fn write_down(&mut self, note: Option<u64>, lines: Vec<Line>, literal: bool, for_today: bool) {
         if lines.is_empty() {
             return;
         }
@@ -405,7 +422,6 @@ impl World {
         });
         let stamp = now();
         let today = when::day_of(stamp);
-        let literal = std::mem::take(&mut self.live(win).literal);
         for mut line in lines {
             let mut plan = when::Plan::default();
             if !literal {
@@ -417,7 +433,7 @@ impl World {
             let added = self.data.add_line(note, None, line, stamp);
             if let Some(task) = added.and_then(|id| self.data.task_mut(id)) {
                 task.follow(&plan, stamp);
-                task.today = (win == Win::Today).then_some(today);
+                task.today = for_today.then_some(today);
             }
         }
     }

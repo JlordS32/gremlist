@@ -13,6 +13,7 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 - **Neglected notes go feral.** Ignore one for days and it grows moss, a web, and then teeth.
 - **The dashboard** shows every task from every note in one list, what you finished each day, with search, sorting by date, and pages for progress and a weekly review.
 - **The pomodoro** is its own little window that can stay on top. The eight ordinary looks show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
+- **On your phone.** Turn it on in Settings, scan the code, and see, tick and add tasks over your home Wi-Fi. No account and nothing to install.
 - **Dress up** the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
@@ -27,7 +28,9 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 
 ![The Progress page and a note with styled text](docs/images/progress.png)
 
-Your notes stay on your PC, in one file. Gremlist never goes online.
+![The phone page: today's tasks, and every note in its own look](docs/images/phone.png)
+
+Your notes stay on your PC, in one file. Nothing goes to the internet. The phone page is off until you turn it on, and works only on your own network.
 
 ## Use it
 

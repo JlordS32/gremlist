@@ -33,6 +33,7 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `today.rs`, `quick.rs`, `review.rs`, `settings.rs` | The Today note, quick add, the Review page, the Settings page |
 | `feral.rs` | Moss, web, teeth and fading on neglected notes |
 | `tray.rs` | Windows only: the tray icon and the shortcut |
+| `phone.rs`, `phone.html` | The small web server for the phone, and the page it serves |
 | `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
 | `platform.rs` | Windows only: starting with Windows, screen size, the sounds |
 | `build.rs` | Packs `art/themes` into the program and makes the icon |
@@ -58,6 +59,17 @@ Finishing a repeating task adds a copy with the next date, marked `asleep`, and 
 ## The tray and the shortcut
 
 Both need a window that gets messages, so `tray.rs` runs a hidden one on its own thread. It sends one word, such as `add`, to the main thread and wakes it. `World::answer` acts on it, and so does a second copy of Gremlist started with `--add` or `--today`, which leaves the word in the `show` file.
+
+## The phone page
+
+Off by default. When it is on, `phone.rs` listens on the first free port from 4747 to 4756 with its own thread, and one short-lived thread per request, 24 at most. It uses only the standard library. `phone.html` is packed into the program and loads nothing from anywhere else.
+
+- The address holds a random 128-bit key, kept in the settings. Without it every path answers 404. The code to scan is that address.
+- Visitors from outside private address ranges are dropped before anything is read. IPv6 is not served.
+- Requests are limited to 16 KB and 5 seconds.
+- Paths under the key: the page itself, `all` (everything as JSON), `tick` and `add` (POST, both answer like `all`), `art/<look>.png` and `font/<name>`.
+- The page asks for `all` every 4 seconds while it is visible. Task text is always set as text, never as markup, and the page's security policy forbids outside requests.
+- The PC's own address is found by asking the system which network card it would use. No packet is sent.
 
 ## Saving
 

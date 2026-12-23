@@ -429,6 +429,8 @@ pub struct Settings {
     pub wild: bool,
     pub morning: bool,
     pub by_date: bool,
+    pub phone: bool,
+    pub phone_key: String,
 }
 
 impl Default for Settings {
@@ -440,6 +442,8 @@ impl Default for Settings {
             wild: true,
             morning: true,
             by_date: false,
+            phone: false,
+            phone_key: String::new(),
         }
     }
 }

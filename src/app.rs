@@ -11,7 +11,7 @@ use eframe::egui::{
 use crate::{
     board,
     model::Place,
-    note, platform, quick, timer, today,
+    note, phone, platform, quick, timer, today,
     world::{Win, World},
 };
 
@@ -20,6 +20,7 @@ pub struct App {
     icon: Arc<IconData>,
     last_save: f64,
     desk: platform::Desk,
+    phone: phone::Phone,
 }
 
 fn lock(world: &Mutex<World>) -> MutexGuard<'_, World> {
@@ -41,6 +42,7 @@ impl App {
         world.tray = desk.tray();
         Self {
             desk,
+            phone: phone::Phone::default(),
             world: Arc::new(Mutex::new(world)),
             icon,
             last_save: 0.0,
@@ -208,6 +210,7 @@ impl eframe::App for App {
         }
         self.desk.listen_for(&world.data.settings.shortcut);
         world.shortcut_taken = self.desk.shortcut_taken();
+        self.phone.follow(&mut world, &shared, &ctx);
         world.new_day();
         world.count_finished();
         if world.ring(ctx.input(|i| i.time)) {
