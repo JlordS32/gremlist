@@ -6,10 +6,11 @@ use crate::{
     dressup,
     rows::{Ink, being_edited, draft_row, task_row, undo_bar},
     skin::Dress,
+    smooth,
     timer::clock,
     widgets::{
-        Button, Icon, button, chunky, drag_window, icon_at, icon_for, icon_size, label, on,
-        one_line, resize_window, text_in, wear,
+        Button, Icon, button, drag_window, icon_at, icon_for, icon_size, label, on, one_line,
+        resize_window, text_in, wear,
     },
     world::{INBOX, Page, Win, World, now},
 };
@@ -64,28 +65,14 @@ pub fn show(ui: &mut Ui, world: &mut World) {
 
     let area = Rect::from_min_max(
         pos2(screen.left() + 14.0, top.bottom() + 2.0),
-        screen.max
-            - vec2(
-                14.0,
-                (dress.horizon.size.y * dress.px * 0.45).clamp(40.0, 84.0),
-            ),
+        screen.max - vec2(14.0, floor_room(&dress)),
     );
     let side = Rect::from_min_size(
         area.min,
         vec2((area.width() * 0.28).clamp(180.0, 250.0), area.height()),
     );
     let main = Rect::from_min_max(pos2(side.right() + 12.0, area.top()), area.max);
-    let gap = Rect::from_min_max(side.right_top(), main.left_bottom());
-    ui.painter()
-        .rect_filled(gap, 0.0, palette.sky.gamma_multiply(0.9));
-    for rect in [side, main] {
-        chunky(
-            ui.painter(),
-            rect,
-            dress.px,
-            palette.panel.gamma_multiply(0.9),
-        );
-    }
+    panels(ui, &dress, side, main);
     let inner = |ui: &mut Ui, rect: Rect, salt: &str| {
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -117,10 +104,41 @@ pub fn show(ui: &mut Ui, world: &mut World) {
     keep_moving(ui, &dress, live, time);
 }
 
+fn floor_room(dress: &Dress) -> f32 {
+    dress.horizon.as_ref().map_or(14.0, |horizon| {
+        (horizon.size.y * dress.px * 0.45).clamp(40.0, 84.0)
+    })
+}
+
+fn panels(ui: &Ui, dress: &Dress, side: Rect, main: Rect) {
+    let palette = &dress.palette;
+    if !dress.smooth || dress.sky.is_some() {
+        let gap = Rect::from_min_max(side.right_top(), main.left_bottom());
+        ui.painter()
+            .rect_filled(gap, 0.0, palette.sky.gamma_multiply(0.9));
+    }
+    if dress.smooth {
+        for rect in [side, main] {
+            ui.painter().rect_filled(rect, smooth::ROUND, palette.panel);
+            smooth::outline(ui.painter(), rect, smooth::ROUND, palette.line);
+        }
+        return;
+    }
+    for rect in [side, main] {
+        dress.block(
+            ui.painter(),
+            rect,
+            dress.px,
+            palette.panel.gamma_multiply(0.9),
+        );
+    }
+}
+
 fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let accent = dress.palette.accent;
     let warning = |ui: &mut Ui, text: &str| {
         egui::Frame::new()
+            .corner_radius(if dress.smooth { smooth::SOFT } else { 0 })
             .fill(accent)
             .inner_margin(8)
             .show(ui, |ui| label(ui, dress, text, 0.9, on(accent)));
@@ -152,11 +170,21 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
 
 fn scenery(ui: &Ui, world: &mut World, dress: &Dress, screen: Rect, time: f64) {
     let painter = ui.painter();
-    painter.rect_filled(screen, 0.0, dress.palette.sky);
-    dress.sky.tile(painter, screen, dress.px, true);
-    let tall = dress.horizon.size.y * dress.px;
+    let flat = dress.smooth && dress.sky.is_none();
+    let round = if flat { smooth::ROUND } else { 0 };
+    painter.rect_filled(screen, round, dress.palette.sky);
+    if flat {
+        smooth::outline(painter, screen, round, dress.palette.line);
+    }
+    if let Some(sky) = &dress.sky {
+        sky.tile(painter, screen, dress.px, true);
+    }
+    let Some(horizon) = &dress.horizon else {
+        return;
+    };
+    let tall = horizon.size.y * dress.px;
     let ground = Rect::from_min_max(pos2(screen.left(), screen.bottom() - tall), screen.max);
-    dress.horizon.tile(painter, ground, dress.px, false);
+    horizon.tile(painter, ground, dress.px, false);
     let looks: Vec<_> = world
         .data
         .notes
@@ -167,9 +195,12 @@ fn scenery(ui: &Ui, world: &mut World, dress: &Dress, screen: Rect, time: f64) {
         .collect();
     for (id, look) in looks {
         let theirs = world.skins.dress(ui.ctx(), &look);
+        let Some(sheet) = &theirs.critter else {
+            continue;
+        };
         let floor = screen.bottom() - dress.px * (1.0 + theirs.critter_spec.sink as f32);
         Walker {
-            sheet: &theirs.critter,
+            sheet,
             spec: &theirs.critter_spec,
             seed: id * 31,
             px: dress.px,
@@ -255,7 +286,7 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
         Icon::Brush,
         "Dress up",
         if dressing {
-            soft.lerp_to_gamma(ink, 0.25)
+            soft.lerp_to_gamma(ink, if dress.smooth { 0.1 } else { 0.25 })
         } else {
             soft
         },
@@ -304,7 +335,7 @@ fn side_row(
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
     if chosen || response.hovered() {
         let strength = if chosen { 0.2 } else { 0.1 };
-        chunky(ui.painter(), rect, 2.0, ink.gamma_multiply(strength));
+        dress.block(ui.painter(), rect, 2.0, ink.gamma_multiply(strength));
     }
     let step = icon_size(ui, dress);
     let mut toggled = false;
@@ -509,7 +540,7 @@ fn finished(ui: &mut Ui, world: &mut World, dress: &Dress, today: NaiveDate) {
             last = Some(date);
         }
         let px = crate::widgets::small_px(dress, ui);
-        let tick = dress.tick.size * px;
+        let tick = dress.tick_size(px);
         let mut note = name;
         if rounds > 0 {
             note = format!(
@@ -528,14 +559,8 @@ fn finished(ui: &mut Ui, world: &mut World, dress: &Dress, today: NaiveDate) {
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Not done after all");
-        dress.tick.paint(
-            ui.painter(),
-            dress.tick.frames - 1,
-            spot,
-            px,
-            false,
-            Color32::WHITE,
-        );
+        let last = dress.tick_frames() - 1;
+        dress.paint_tick(ui.painter(), last, spot, px, ink, 255);
         if undo.clicked()
             && let Some(task) = world.data.task_mut(id)
         {

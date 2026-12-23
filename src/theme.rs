@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 include!(concat!(env!("OUT_DIR"), "/built_in.rs"));
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct FrameSpec {
     pub frames: u32,
     pub fps: f32,
@@ -15,7 +15,7 @@ pub struct FrameSpec {
     pub body: [u32; 4],
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct CritterSpec {
     pub frames: u32,
     pub idle: [u32; 2],
@@ -28,14 +28,15 @@ pub struct CritterSpec {
     pub floats: bool,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct StripSpec {
     pub frames: u32,
 }
 
-#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Motion {
+    #[default]
     Rise,
     Fall,
     Drift,
@@ -43,7 +44,7 @@ pub enum Motion {
     Swim,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct DriftSpec {
     pub frames: u32,
     pub motion: Motion,
@@ -61,6 +62,10 @@ pub struct Colors {
     pub sky_ink: String,
     pub panel: String,
     pub panel_ink: String,
+    #[serde(default)]
+    pub strip: Option<String>,
+    #[serde(default)]
+    pub line: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -69,6 +74,7 @@ pub struct Words {
     pub task: String,
     pub empty: String,
     pub done: String,
+    #[serde(default)]
     pub cheers: Vec<String>,
     pub focus: String,
     pub rest: String,
@@ -78,11 +84,19 @@ pub struct Words {
 pub struct Spec {
     pub name: String,
     pub font: String,
+    #[serde(default)]
+    pub smooth: bool,
+    #[serde(default)]
     pub frame: FrameSpec,
+    #[serde(default)]
     pub critter: CritterSpec,
+    #[serde(default)]
     pub tick: StripSpec,
+    #[serde(default)]
     pub burst: StripSpec,
+    #[serde(default)]
     pub timer: StripSpec,
+    #[serde(default)]
     pub drift: DriftSpec,
     pub colors: Colors,
     pub words: Words,
@@ -126,7 +140,12 @@ impl Theme {
         let spec: Spec = serde_json::from_slice(&text).map_err(|e| e.to_string())?;
         let mut art = HashMap::new();
         for (part, name) in PARTS {
-            let bytes = file(name).ok_or_else(|| format!("{name} is missing"))?;
+            let Some(bytes) = file(name) else {
+                if spec.smooth {
+                    continue;
+                }
+                return Err(format!("{name} is missing"));
+            };
             let picture = image::load_from_memory(&bytes)
                 .map_err(|e| format!("{name}: {e}"))?
                 .to_rgba8();
@@ -154,8 +173,22 @@ impl Theme {
     }
 
     fn check(&self) -> Result<(), String> {
+        self.check_strips()?;
+        self.check_frame()?;
+        self.check_critter()?;
+        self.check_colors()?;
+        if self.spec.words.cheers.is_empty() && !self.spec.smooth {
+            return Err("cheers is empty".into());
+        }
+        Ok(())
+    }
+
+    fn check_strips(&self) -> Result<(), String> {
         for (part, name) in PARTS {
-            let (width, height) = self.art[&part].dimensions();
+            let Some(picture) = self.art.get(&part) else {
+                continue;
+            };
+            let (width, height) = picture.dimensions();
             let frames = self.frames(part);
             if frames == 0 || width % frames != 0 {
                 return Err(format!(
@@ -166,24 +199,41 @@ impl Theme {
                 return Err(format!("{name} is too big"));
             }
         }
+        Ok(())
+    }
+
+    fn check_frame(&self) -> Result<(), String> {
         let frame = &self.spec.frame;
-        let picture = &self.art[&Part::Frame];
+        let Some(picture) = self.art.get(&Part::Frame) else {
+            return Ok(());
+        };
         let wide = picture.width() / frame.frames;
         let [l, t, r, b] = frame.slice;
         if l + r >= wide || t + b >= picture.height() {
             return Err("slice leaves no middle in frame.png".into());
         }
+        Ok(())
+    }
+
+    fn check_critter(&self) -> Result<(), String> {
         let critter = &self.spec.critter;
+        let Some(picture) = self.art.get(&Part::Critter) else {
+            return Ok(());
+        };
         for [first, count] in [critter.idle, critter.walk, critter.cheer] {
             if count == 0 || first + count > critter.frames {
                 return Err("critter frames do not fit critter.png".into());
             }
         }
-        if critter.sink > self.art[&Part::Critter].height() {
+        if critter.sink > picture.height() {
             return Err("critter sinks deeper than it is tall".into());
         }
+        Ok(())
+    }
+
+    fn check_colors(&self) -> Result<(), String> {
         let colors = &self.spec.colors;
-        for color in [
+        let needed = [
             &colors.paper,
             &colors.ink,
             &colors.faint,
@@ -193,14 +243,19 @@ impl Theme {
             &colors.sky_ink,
             &colors.panel,
             &colors.panel_ink,
-        ] {
+        ];
+        for color in needed.into_iter().chain(&colors.strip).chain(&colors.line) {
             Color32::from_hex(color).map_err(|_| format!("{color} is not a colour"))?;
-        }
-        if self.spec.words.cheers.is_empty() {
-            return Err("cheers is empty".into());
         }
         Ok(())
     }
+}
+
+fn rank(id: &str) -> u8 {
+    ["light", "dark", "plain"]
+        .iter()
+        .position(|first| *first == id)
+        .map_or(3, |at| at as u8)
 }
 
 pub fn load_all(extra: &Path) -> Vec<Theme> {
@@ -216,7 +271,7 @@ pub fn load_all(extra: &Path) -> Vec<Theme> {
             .unwrap_or_else(|why| panic!("built-in look {id}: {why}"))
         })
         .collect();
-    themes.sort_by_key(|t| (t.id != "plain", t.id.clone()));
+    themes.sort_by_key(|t| (rank(&t.id), t.id.clone()));
 
     let Ok(folders) = fs::read_dir(extra) else {
         return themes;
@@ -253,6 +308,34 @@ mod tests {
     fn every_built_in_look_loads() {
         assert_eq!(load_all(Path::new("/nowhere")).len(), BUILT_IN.len());
         assert!(BUILT_IN.len() >= 10);
+    }
+
+    fn smooth_json() -> String {
+        let (_, files) = BUILT_IN.iter().find(|(id, _)| *id == "dark").unwrap();
+        String::from_utf8(files[0].1.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn smooth_looks_come_first_and_need_no_pictures() {
+        let themes = load_all(Path::new("/nowhere"));
+        let first: Vec<_> = themes.iter().take(3).map(|t| t.id.as_str()).collect();
+        assert_eq!(first, ["light", "dark", "plain"]);
+        for theme in &themes[..2] {
+            assert!(theme.spec.smooth && theme.art.is_empty());
+        }
+        assert!(themes[2..].iter().all(|t| !t.spec.smooth));
+    }
+
+    #[test]
+    fn only_a_smooth_look_may_leave_pictures_out() {
+        let load = |text: &str| {
+            Theme::build("mine", |name| {
+                (name == "theme.json").then(|| text.as_bytes().to_vec().into())
+            })
+        };
+        assert!(load(&smooth_json()).is_ok());
+        let rough = smooth_json().replace("\"smooth\": true", "\"smooth\": false");
+        assert_eq!(load(&rough).err(), Some("frame.png is missing".into()));
     }
 
     #[test]

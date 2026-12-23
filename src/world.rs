@@ -393,10 +393,13 @@ impl World {
     pub fn cheer(&mut self, win: Win, at: Pos2, dress: &Dress, time: f64) {
         let seed = now() as u64;
         let cheers = &dress.spec.words.cheers;
-        let word = cheers[dice(seed) as usize % cheers.len()].clone();
+        let word = cheers
+            .get(dice(seed) as usize % cheers.len().max(1))
+            .cloned()
+            .unwrap_or_default();
         let live = self.live(win);
         live.cheer = Some((time + 1.8, word));
-        if !dress.moves() {
+        if !dress.moves() || dress.burst.is_none() {
             return;
         }
         let count = [0, 6, 12, 30][dress.look.weird.min(3) as usize];

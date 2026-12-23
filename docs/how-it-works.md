@@ -8,7 +8,7 @@ egui ties a program's life to one main window. Ours is a hidden 1 x 1 window far
 
 All windows share one `World` behind a lock. They all run on the same thread, so the lock is never contended.
 
-Vertical sync is off on purpose. With it on, every open note would wait for the screen in turn. Redraws are paced by timers in `alive.rs::keep_moving` instead: about 9 a second when lively, none when a look is set to Still.
+Vertical sync is off on purpose. With it on, every open note would wait for the screen in turn. Redraws are paced by timers in `alive.rs::keep_moving` instead: about 9 a second when lively, none when a look is set to Still or has nothing that moves.
 
 ## Files
 
@@ -20,6 +20,7 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `theme.rs` | Reads and checks looks, built in or home made |
 | `skin.rs` | Turns a look into textures, colours and fonts |
 | `alive.rs` | Creatures, floating bits, sparks |
+| `smooth.rs` | Vector drawing for smooth looks: note, tick box, icons, progress ring |
 | `widgets.rs` | Buttons, icons, dragging and resizing |
 | `rows.rs` | Task rows, the add row and the undo bar |
 | `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
@@ -40,9 +41,13 @@ Everything under `art/themes`, and the icons, is made by `python3 art/make.py`, 
 
 Notes are drawn at a whole number of screen pixels for each art pixel, and shrink to a whole number of repeats of the frame, so pixels are always square and nothing is cut.
 
+A look marked `smooth` may have no pictures. `skin.rs` then leaves that part of the `Dress` empty, and each screen draws the vector version from `smooth.rs` or skips it. The check is per part, so parts from pixel and smooth looks mix freely.
+
+A saved look with no theme or movement written down reads as Plain and Lively, the defaults before Dark, so old files never change.
+
 ## Tests
 
-`cargo test` covers the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, and text contrast across colour settings.
+`cargo test` covers the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, mixing smooth and pixel looks, and text contrast across colour settings.
 
 ## Checking it on real Windows
 

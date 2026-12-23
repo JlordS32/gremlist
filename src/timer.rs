@@ -3,10 +3,9 @@ use eframe::egui::{self, Align2, Color32, Rect, Ui, pos2, vec2};
 use crate::{
     model::Phase,
     note::{finish, inside, paper},
-    skin::Dress,
-    widgets::{
-        Button, Icon, button, chunky, icon_at, icon_size, label, one_line, paint_icon, small_px,
-    },
+    skin::{Dress, Sheet},
+    smooth,
+    widgets::{Button, Icon, button, icon_at, icon_size, label, one_line, paint_icon, small_px},
     world::{Page, Target, Win, World, now},
 };
 
@@ -113,38 +112,29 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
         faint,
     );
 
-    let room = Rect::from_min_max(
-        pos2(area.left(), words_y + line * 0.6),
-        pos2(area.right(), digits_y - digits_size * 0.55),
-    );
-    let ppp = ui.ctx().pixels_per_point();
-    let fit = (room.width() / dress.timer.size.x).min(room.height() / dress.timer.size.y);
-    let px = (fit * ppp).floor() / ppp;
-    if px * ppp >= 1.0 {
-        let last = dress.timer.frames - 1;
-        let steps = last.max(1);
-        let through = ((progress * steps as f32) as u32).min(steps - 1);
-        let frame = match (pomo.payoff, pomo.phase) {
-            (true, Phase::Focus) => 0,
-            (true, _) => last,
-            (_, Phase::Focus) => through,
-            _ => steps - 1 - through,
-        };
-        let size = dress.timer.size * px;
-        let at = room.center() - size / 2.0;
-        let at = pos2((at.x * ppp).round() / ppp, (at.y * ppp).round() / ppp);
-        dress
-            .timer
-            .paint(ui.painter(), frame, at, px, false, Color32::WHITE);
+    match &dress.timer {
+        Some(sheet) => {
+            let room = Rect::from_min_max(
+                pos2(area.left(), words_y + line * 0.6),
+                pos2(area.right(), digits_y - digits_size * 0.55),
+            );
+            prop(ui, world, sheet, room, progress);
+            ui.painter().text(
+                pos2(area.center().x, digits_y),
+                Align2::CENTER_CENTER,
+                clock(left),
+                dress.digits(),
+                ink,
+            );
+        }
+        None => {
+            let room = Rect::from_min_max(
+                pos2(area.left(), words_y + line),
+                pos2(area.right(), task_y - line),
+            );
+            dial(ui, world, dress, room, progress, &clock(left));
+        }
     }
-
-    ui.painter().text(
-        pos2(area.center().x, digits_y),
-        Align2::CENTER_CENTER,
-        clock(left),
-        dress.digits(),
-        ink,
-    );
 
     let rounds = world.data.pomodoro.rounds.max(1);
     let finished = world.data.pomodoro.finished;
@@ -183,7 +173,7 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
     } else {
         accent
     };
-    chunky(ui.painter(), play, small_px(dress, ui), fill);
+    dress.block(ui.painter(), play, small_px(dress, ui), fill);
     let icon = if running { Icon::Pause } else { Icon::Play };
     paint_icon(ui, dress, icon, play.center(), crate::widgets::on(fill));
     if response.clicked() {
@@ -214,6 +204,52 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
     {
         world.data.pomodoro.skip();
     }
+}
+
+fn prop(ui: &Ui, world: &World, sheet: &Sheet, room: Rect, progress: f32) {
+    let pomo = &world.data.pomodoro;
+    let ppp = ui.ctx().pixels_per_point();
+    let fit = (room.width() / sheet.size.x).min(room.height() / sheet.size.y);
+    let px = (fit * ppp).floor() / ppp;
+    if px * ppp < 1.0 {
+        return;
+    }
+    let last = sheet.frames - 1;
+    let steps = last.max(1);
+    let through = ((progress * steps as f32) as u32).min(steps - 1);
+    let frame = match (pomo.payoff, pomo.phase) {
+        (true, Phase::Focus) => 0,
+        (true, _) => last,
+        (_, Phase::Focus) => through,
+        _ => steps - 1 - through,
+    };
+    let size = sheet.size * px;
+    let at = room.center() - size / 2.0;
+    let at = pos2((at.x * ppp).round() / ppp, (at.y * ppp).round() / ppp);
+    sheet.paint(ui.painter(), frame, at, px, false, Color32::WHITE);
+}
+
+fn dial(ui: &Ui, world: &World, dress: &Dress, room: Rect, progress: f32, time: &str) {
+    let radius = (room.width().min(room.height()) / 2.0 - 18.0).clamp(30.0, 110.0);
+    let pomo = &world.data.pomodoro;
+    let share = match (pomo.payoff, pomo.phase) {
+        (true, Phase::Focus) => 0.0,
+        (true, _) => 1.0,
+        _ => progress,
+    };
+    let ink = dress.palette.ink;
+    smooth::ring(
+        ui.painter(),
+        room.center(),
+        radius,
+        share,
+        ink.gamma_multiply(0.12),
+        dress.palette.accent,
+    );
+    let mut font = dress.digits();
+    font.size = font.size.min((radius * 0.55).round());
+    ui.painter()
+        .text(room.center(), Align2::CENTER_CENTER, time, font, ink);
 }
 
 fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {

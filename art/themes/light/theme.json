@@ -1,0 +1,26 @@
+{
+  "name": "Light",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#ffffff",
+    "ink": "#1b1b1b",
+    "faint": "#6b6b6b",
+    "accent": "#005fb8",
+    "bar_ink": "#2b2600",
+    "sky": "#f3f3f3",
+    "sky_ink": "#1b1b1b",
+    "panel": "#ffffff",
+    "panel_ink": "#1b1b1b",
+    "strip": "#ffe98f",
+    "line": "#d4d4d4"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

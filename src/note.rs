@@ -44,12 +44,18 @@ pub fn paper(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) -> Paper {
     let mut bubble = Rect::NOTHING;
     let guests = if dress.look.weird == 3 { 3 } else { 1 };
     for i in 0..guests {
-        let (sheet, spec) = if i == 0 {
-            (dress.critter.clone(), dress.critter_spec.clone())
+        let Some(own) = &dress.critter else {
+            break;
+        };
+        let visitor = if i == 0 {
+            Some((own.clone(), dress.critter_spec.clone()))
         } else {
             world
                 .skins
                 .guest(ui.ctx(), &dress.look, dice(win.seed() * 7 + i))
+        };
+        let Some((sheet, spec)) = visitor else {
+            break;
         };
         let walker = Walker {
             sheet: &sheet,

@@ -2,7 +2,7 @@
 
 A look is a folder with one `theme.json` and a few small PNG files. The built-in looks live in `art/themes/<id>/`. Gremlist also reads the same kind of folder from the `themes` folder next to its saved notes, so anyone can add a look without touching the code. Start Gremlist again to load it. If a look is broken it is skipped, and `themes/problems.txt` says why.
 
-All art is pixel art drawn at 1x with hard edges. The app enlarges it 2 to 5 times with no smoothing. PNGs are 32-bit with alpha. Half-transparent pixels are allowed, because the windows are see-through.
+A smooth look (see below) needs no pictures at all. All other art is pixel art drawn at 1x with hard edges. The app enlarges it 2 to 5 times with no smoothing. PNGs are 32-bit with alpha. Half-transparent pixels are allowed, because the windows are see-through.
 
 A strip is one PNG holding equal-width frames side by side.
 
@@ -20,6 +20,27 @@ A strip is one PNG holding equal-width frames side by side.
 | `horizon.png` | A strip of scenery along the bottom of the dashboard. Repeats sideways, so it must be seamless. Transparent above the scenery. |
 
 `art/icons.png` is shared by every look: white 9 x 9 icons in this order: plus, menu (three dots), close, bin, dress up (paint brush), dashboard (four squares), back arrow, dice, pin, note, clock, play, pause, skip, minus, resize corner (not used yet). The app tints them.
+
+## Smooth looks
+
+`"smooth": true` in `theme.json` makes a look an ordinary app: rounded corners, line icons and flat colour, drawn by Gremlist itself. Light and Dark are the two built in, and each is only a `theme.json`.
+
+A smooth look needs `name`, `font`, `colors` and `words`. `cheers` may be left out. Every PNG is optional, and what is left out is drawn or skipped:
+
+| Missing file | What happens |
+| --- | --- |
+| `frame.png` | A rounded note with a border and a coloured strip for the buttons |
+| `tick.png` | A rounded square with a drawn check mark |
+| `timer.png` | A progress ring with the time in the middle |
+| `sky.png` | One flat colour |
+| `horizon.png` | No scenery, and no creatures walking along the dashboard |
+| `critter.png` | No creature, and no empty space above the note |
+| `drift.png` | Nothing floats |
+| `burst.png` | No sparks |
+
+A PNG that is supplied works as in any other look and needs its section in `theme.json`.
+
+Two extra colours are read by smooth looks: `strip` for the bar at the top of a note (`accent` if left out) and `line` for thin borders.
 
 ## The nine-slice
 

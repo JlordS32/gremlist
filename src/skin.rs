@@ -8,7 +8,9 @@ use image::RgbaImage;
 
 use crate::{
     model::Look,
+    smooth,
     theme::{Part, Spec, Theme},
+    widgets::chunky,
 };
 
 pub const FONTS: [(&str, &str, f32, &[u8]); 8] = [
@@ -144,6 +146,8 @@ pub struct Palette {
     pub sky_ink: Color32,
     pub panel: Color32,
     pub panel_ink: Color32,
+    pub bar: Color32,
+    pub line: Color32,
 }
 
 #[derive(Clone)]
@@ -152,17 +156,18 @@ pub struct Dress {
     pub spec: Arc<Spec>,
     pub critter_spec: crate::theme::CritterSpec,
     pub drift_spec: crate::theme::DriftSpec,
-    pub frame: Sheet,
-    pub critter: Sheet,
-    pub tick: Sheet,
-    pub burst: Sheet,
-    pub timer: Sheet,
-    pub drift: Sheet,
-    pub sky: Sheet,
-    pub horizon: Sheet,
+    pub frame: Option<Sheet>,
+    pub critter: Option<Sheet>,
+    pub tick: Option<Sheet>,
+    pub burst: Option<Sheet>,
+    pub timer: Option<Sheet>,
+    pub drift: Option<Sheet>,
+    pub sky: Option<Sheet>,
+    pub horizon: Option<Sheet>,
     pub icons: Sheet,
     pub palette: Palette,
     pub px: f32,
+    pub smooth: bool,
     font: FontFamily,
     font_size: f32,
 }
@@ -194,18 +199,28 @@ impl Dress {
 
     pub fn frame_index(&self, time: f64) -> u32 {
         let spec = &self.spec.frame;
-        (time * f64::from(spec.fps * self.speed())) as u32 % spec.frames
+        (time * f64::from(spec.fps * self.speed())) as u32 % spec.frames.max(1)
+    }
+
+    pub fn animated(&self) -> bool {
+        let lively_frame = self.frame.as_ref().is_some_and(|f| f.frames > 1);
+        self.moves() && (self.critter.is_some() || self.drift.is_some() || lively_frame)
     }
 
     pub fn headroom(&self) -> f32 {
         let spec = &self.critter_spec;
         let bob = if spec.floats { 2.0 } else { 1.0 };
-        (self.critter.size.y - spec.sink as f32 + bob) * self.px
+        self.critter.as_ref().map_or(0.0, |critter| {
+            (critter.size.y - spec.sink as f32 + bob) * self.px
+        })
     }
 
     pub fn snapped(&self, area: Rect) -> Rect {
+        let Some(frame) = &self.frame else {
+            return area;
+        };
         let [l, t, r, b] = self.spec.frame.slice.map(|v| v as f32);
-        let middle = self.frame.size - vec2(l + r, t + b);
+        let middle = frame.size - vec2(l + r, t + b);
         let across = ((area.width() / self.px - l - r) / middle.x)
             .floor()
             .max(1.0);
@@ -216,14 +231,27 @@ impl Dress {
         Rect::from_min_size(area.min, size)
     }
 
+    pub fn card(&self) -> smooth::Card {
+        let solid = self.look.solid.clamp(0.55, 1.0);
+        smooth::Card {
+            paper: self.palette.paper.gamma_multiply(solid),
+            strip: self.palette.bar.gamma_multiply(solid),
+            line: self.palette.line.gamma_multiply(solid),
+        }
+    }
+
     pub fn paint_note(&self, painter: &Painter, paper: Rect, time: f64) {
+        let Some(frame) = &self.frame else {
+            smooth::note(painter, paper, &self.card(), 1.0);
+            return;
+        };
         let [l, t, r, b] = self.spec.frame.slice.map(|v| v as f32);
-        let size = self.frame.size;
+        let size = frame.size;
         let index = self.frame_index(time);
         let tint = Color32::from_white_alpha((self.look.solid.clamp(0.55, 1.0) * 255.0) as u8);
         let columns = runs(paper.width() / self.px, l, r, size.x);
         let rows = runs(paper.height() / self.px, t, b, size.y);
-        let mut mesh = Mesh::with_texture(self.frame.texture.id());
+        let mut mesh = Mesh::with_texture(frame.texture.id());
         for &(y, from_y, tall) in &rows {
             for &(x, from_x, wide) in &columns {
                 let cell = Rect::from_min_size(pos2(from_x, from_y), vec2(wide, tall));
@@ -231,13 +259,16 @@ impl Dress {
                     paper.min + vec2(x, y) * self.px,
                     vec2(wide, tall) * self.px,
                 );
-                mesh.add_rect_with_uv(place, self.frame.uv(index, cell), tint);
+                mesh.add_rect_with_uv(place, frame.uv(index, cell), tint);
             }
         }
         painter.add(mesh);
     }
 
     pub fn bar(&self, paper: Rect) -> Rect {
+        if self.frame.is_none() {
+            return smooth::bar(paper);
+        }
         let [left, y, right, tall] = self.spec.frame.bar.map(|v| v as f32 * self.px);
         Rect::from_min_max(
             pos2(paper.left() + left, paper.top() + y),
@@ -246,6 +277,9 @@ impl Dress {
     }
 
     pub fn body(&self, paper: Rect) -> Rect {
+        if self.frame.is_none() {
+            return smooth::body(paper);
+        }
         let [l, t, r, b] = self.spec.frame.body.map(|v| v as f32 * self.px);
         Rect::from_min_max(
             paper.min + vec2(l, t),
@@ -255,7 +289,52 @@ impl Dress {
 
     pub fn smallest(&self) -> Vec2 {
         let [l, t, r, b] = self.spec.frame.body.map(|v| v as f32);
-        vec2(l + r, t + b) * self.px + vec2(150.0, 70.0 + self.headroom())
+        let margins = match self.frame {
+            Some(_) => vec2(l + r, t + b) * self.px,
+            None => smooth::margins(),
+        };
+        margins + vec2(150.0, 70.0 + self.headroom())
+    }
+
+    pub fn block(&self, painter: &Painter, rect: Rect, px: f32, fill: Color32) {
+        if self.smooth {
+            painter.rect_filled(rect, smooth::SOFT, fill);
+        } else {
+            chunky(painter, rect, px, fill);
+        }
+    }
+
+    pub fn tick_size(&self, px: f32) -> Vec2 {
+        match &self.tick {
+            Some(tick) => tick.size * px,
+            None => Vec2::splat((18.0 * self.look.text).round()),
+        }
+    }
+
+    pub fn tick_frames(&self) -> u32 {
+        self.tick.as_ref().map_or(2, |tick| tick.frames)
+    }
+
+    pub fn paint_tick(
+        &self,
+        painter: &Painter,
+        frame: u32,
+        at: Pos2,
+        px: f32,
+        ink: Color32,
+        alpha: u8,
+    ) {
+        match &self.tick {
+            Some(tick) => {
+                let tint = Color32::from_white_alpha(alpha);
+                tick.paint(painter, frame, at, px, false, tint);
+            }
+            None => {
+                let rect = Rect::from_min_size(at, self.tick_size(px));
+                let fade = f32::from(alpha) / 255.0;
+                smooth::tick(painter, rect, frame > 0, self.palette.accent, ink, fade);
+            }
+        }
     }
 }
 
@@ -321,16 +400,23 @@ impl Skins {
         };
         let sky = shade(&scene.sky);
         let panel = shade(&scene.panel);
-        let bar = {
-            let art = &self.theme(&id).art[&Part::Frame];
+        let bar = if let Some(art) = self.theme(&id).art.get(&Part::Frame) {
             let [_, y, _, tall] = spec.frame.bar;
             let across = art.width() / spec.frame.frames / 2;
             let [r, g, b, _] = art
                 .get_pixel(across, (y + tall / 2).min(art.height() - 1))
                 .0;
             shift(Color32::from_rgb(r, g, b), look)
+        } else {
+            shade(spec.colors.strip.as_ref().unwrap_or(&spec.colors.accent))
+        };
+        let line = match &spec.colors.line {
+            Some(line) => shade(line),
+            None => paper.lerp_to_gamma(ink, 0.15),
         };
         let palette = Palette {
+            bar,
+            line,
             paper,
             ink,
             faint: readable(shade(&spec.colors.faint), paper, 3.0),
@@ -355,6 +441,7 @@ impl Skins {
             icons: self.icons(ctx),
             palette,
             px: (f32::from(look.pixel.clamp(1, 6)) * ppp).round().max(1.0) / ppp,
+            smooth: spec.smooth,
             font: FontFamily::Name(font.0.into()),
             font_size: font.2,
             look: look.clone(),
@@ -362,7 +449,7 @@ impl Skins {
         }
     }
 
-    fn sheet(&mut self, ctx: &egui::Context, id: &str, part: Part, look: &Look) -> Sheet {
+    fn sheet(&mut self, ctx: &egui::Context, id: &str, part: Part, look: &Look) -> Option<Sheet> {
         let key = (
             self.theme(id).id.clone(),
             part,
@@ -373,14 +460,20 @@ impl Skins {
         let now = ctx.input(|i| i.time);
         if let Some((sheet, used)) = self.sheets.get_mut(&key) {
             *used = now;
-            return sheet.clone();
+            return Some(sheet.clone());
         }
         let theme = self.theme(id);
         let frames = theme.frames(part);
-        let sheet = upload(ctx, &format!("{key:?}"), &theme.art[&part], frames, look);
+        let sheet = upload(
+            ctx,
+            &format!("{key:?}"),
+            theme.art.get(&part)?,
+            frames,
+            look,
+        );
         self.sheets.retain(|_, (_, used)| now - *used < 20.0);
         self.sheets.insert(key, (sheet.clone(), now));
-        sheet
+        Some(sheet)
     }
 
     pub fn guest(
@@ -388,10 +481,15 @@ impl Skins {
         ctx: &egui::Context,
         look: &Look,
         pick: u64,
-    ) -> (Sheet, crate::theme::CritterSpec) {
-        let theme = &self.themes[pick as usize % self.themes.len()];
+    ) -> Option<(Sheet, crate::theme::CritterSpec)> {
+        let homes: Vec<&Theme> = self
+            .themes
+            .iter()
+            .filter(|t| t.art.contains_key(&Part::Critter))
+            .collect();
+        let theme = homes.get(pick as usize % homes.len().max(1))?;
         let (id, spec) = (theme.id.clone(), theme.spec.critter.clone());
-        (self.sheet(ctx, &id, Part::Critter, look), spec)
+        Some((self.sheet(ctx, &id, Part::Critter, look)?, spec))
     }
 
     fn icons(&mut self, ctx: &egui::Context) -> Sheet {
@@ -540,6 +638,54 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn any_part_of_one_look_goes_with_any_other() {
+        let ctx = egui::Context::default();
+        let mut skins = Skins::new(crate::theme::load_all(Path::new("/nowhere")));
+        let looks: Vec<_> = skins
+            .themes
+            .iter()
+            .map(|t| (t.id.clone(), t.spec.smooth))
+            .collect();
+        let area = Rect::from_min_size(Pos2::ZERO, vec2(300.0, 300.0));
+        let painter = Painter::new(ctx.clone(), egui::LayerId::background(), area);
+        for (base, base_smooth) in &looks {
+            for (other, other_smooth) in &looks {
+                let part = Some(other.clone());
+                let dress = skins.dress(
+                    &ctx,
+                    &Look {
+                        critter: part.clone(),
+                        tick: part.clone(),
+                        drift: part.clone(),
+                        scene: part,
+                        ..Look::of(base)
+                    },
+                );
+                assert_eq!(dress.frame.is_none(), *base_smooth);
+                assert_eq!(dress.critter.is_none(), *other_smooth);
+                assert_eq!(dress.tick.is_none(), *other_smooth);
+                assert_eq!(dress.sky.is_none(), *other_smooth);
+                assert_eq!(dress.headroom() == 0.0, *other_smooth);
+                let paper = dress.snapped(area);
+                dress.paint_note(&painter, paper, 1.0);
+                let ink = dress.palette.ink;
+                dress.paint_tick(
+                    &painter,
+                    dress.tick_frames() - 1,
+                    paper.min,
+                    dress.px,
+                    ink,
+                    255,
+                );
+                assert!(dress.body(paper).is_positive());
+            }
+        }
+        for pick in 0..30 {
+            assert!(skins.guest(&ctx, &Look::default(), pick).is_some());
         }
     }
 

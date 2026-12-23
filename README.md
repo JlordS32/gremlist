@@ -4,14 +4,16 @@
 
 ![Eight sticky notes, each with its own look and creature](docs/images/notes.png)
 
-Gremlist is a small Windows app written in Rust. Adding and ticking tasks is plain and quick. The looks are not.
+Gremlist is a small Windows app written in Rust. Adding and ticking tasks is plain and quick. It starts out as an ordinary dark app, and can get as strange as you like.
 
 - **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another.
 - **The dashboard** shows every task from every note in one list, and what you finished each day.
-- **The pomodoro** is its own little window that can stay on top. Each look has its own prop: a candle melts, a boss loses health, toast browns.
-- **Dress up** the dashboard, the pomodoro and every note separately. There are ten looks, and their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
+- **The pomodoro** is its own little window that can stay on top. Light and Dark show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
+- **Dress up** the dashboard, the pomodoro and every note separately. There are twelve looks: two ordinary ones, Light and Dark, and ten pixel-art ones. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
+
+![The ordinary dark look](docs/images/dark.png)
 
 Your notes stay on your PC, in one file. Gremlist never goes online.
 

@@ -9,6 +9,7 @@ mod note;
 mod platform;
 mod rows;
 mod skin;
+mod smooth;
 mod store;
 mod theme;
 mod timer;

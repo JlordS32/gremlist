@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    #[serde(default = "theme_before_dark")]
     pub theme: String,
     pub critter: Option<String>,
     pub tick: Option<String>,
@@ -16,13 +17,22 @@ pub struct Look {
     pub text: f32,
     pub pixel: u8,
     pub solid: f32,
+    #[serde(default = "lively")]
     pub weird: u8,
+}
+
+fn theme_before_dark() -> String {
+    "plain".into()
+}
+
+fn lively() -> u8 {
+    2
 }
 
 impl Default for Look {
     fn default() -> Self {
         Self {
-            theme: "plain".into(),
+            theme: "dark".into(),
             critter: None,
             tick: None,
             drift: None,
@@ -35,15 +45,20 @@ impl Default for Look {
             text: 1.0,
             pixel: 3,
             solid: 1.0,
-            weird: 2,
+            weird: 0,
         }
     }
 }
 
 impl Look {
     pub fn of(theme: &str) -> Self {
+        let weird = match theme {
+            "light" | "dark" => 0,
+            _ => lively(),
+        };
         Self {
             theme: theme.into(),
+            weird,
             ..Self::default()
         }
     }
@@ -376,6 +391,15 @@ mod tests {
         let mut data = Data::default();
         let note = data.add_note(Look::default(), None);
         (data, note)
+    }
+
+    #[test]
+    fn a_saved_look_keeps_its_old_meaning_while_new_ones_are_dark() {
+        let saved: Look = serde_json::from_str("{}").unwrap();
+        assert_eq!((saved.theme.as_str(), saved.weird), ("plain", 2));
+        let new = Look::default();
+        assert_eq!((new.theme.as_str(), new.weird), ("dark", 0));
+        assert_eq!(Look::of("ghost").weird, 2);
     }
 
     #[test]

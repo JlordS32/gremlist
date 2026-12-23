@@ -2,7 +2,7 @@
 
 ## Sticky notes
 
-Each note is its own window. Drag it by the top bar or by its creature. Resize it from the sides, the bottom or the bottom right corner.
+Each note is its own window. Drag it by the top bar, or by its creature if it has one. Resize it from the sides, the bottom or the bottom right corner.
 
 | Do this | To |
 | --- | --- |
@@ -47,9 +47,9 @@ If Gremlist is closed when a round ends, that round does not count.
 
 Pick what to dress along the top: the dashboard, the pomodoro, new notes, or one note.
 
-- **Looks** change everything at once.
+- **Looks** change everything at once. Light and Dark are ordinary ones, with no creatures, floating bits, sparks or movement. Dark is what Gremlist starts with.
 - **Mix and match** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
-- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement. Unhinged adds creatures from other looks.
+- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and Light and Dark start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
 - **Wardrobe** keeps looks you like under a name.
 
 Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.

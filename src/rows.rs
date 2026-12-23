@@ -6,7 +6,7 @@ use eframe::egui::{
 
 use crate::{
     skin::Dress,
-    widgets::{Icon, chunky, icon_for, icon_size, small_px},
+    widgets::{Icon, icon_for, icon_size, small_px},
     world::{Win, World, now},
 };
 
@@ -28,7 +28,7 @@ pub fn task_row(
     let item = world.data.task(task)?.clone();
     let time = ui.input(|i| i.time);
     let px = small_px(dress, ui);
-    let tick = dress.tick.size * px;
+    let tick = dress.tick_size(px);
     let font = dress.font(1.0);
     let row_top = ui.cursor().top();
     let line = ui.fonts_mut(|f| f.row_height(&font));
@@ -47,7 +47,7 @@ pub fn task_row(
             font_id: font.clone(),
             color,
             strikethrough: if done {
-                Stroke::new(2.0, ink.faint)
+                Stroke::new(if dress.smooth { 1.0 } else { 2.0 }, ink.faint)
             } else {
                 Stroke::NONE
             },
@@ -122,14 +122,14 @@ pub fn task_row(
         .interact(box_rect.expand(4.0), id.with("tick"), sense)
         .on_hover_cursor(CursorIcon::PointingHand);
     click.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, &item.text));
-    let last = dress.tick.frames - 1;
+    let last = dress.tick_frames() - 1;
     let frame = match (item.done, world.live(win).ticked.get(&task)) {
         (None, _) => 0,
         (_, Some(start)) if dress.moves() => (((time - start) / 0.07) as u32 + 1).min(last),
         _ => last,
     };
     if click.dragged() {
-        chunky(
+        dress.block(
             ui.painter(),
             row.expand(3.0),
             px,
@@ -137,9 +137,7 @@ pub fn task_row(
         );
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     }
-    dress
-        .tick
-        .paint(ui.painter(), frame, at, px, false, Color32::WHITE);
+    dress.paint_tick(ui.painter(), frame, at, px, ink.text, 255);
     if click.clicked() {
         world.tick(win, task, box_rect.center(), dress, time);
     }
@@ -157,7 +155,7 @@ pub fn task_row(
             pos2(right - step * count - 4.0, y - step / 2.0),
             pos2(right, y + step / 2.0),
         );
-        chunky(ui.painter(), back, px, ink.back);
+        dress.block(ui.painter(), back, px, ink.back);
         if icon_for(
             ui,
             dress,
@@ -246,7 +244,7 @@ pub fn draft_row(
     ink: &Ink,
 ) {
     let px = small_px(dress, ui);
-    let tick = dress.tick.size * px;
+    let tick = dress.tick_size(px);
     let font = dress.font(1.0);
     let line = ui.fonts_mut(|f| f.row_height(&font));
     let first = line.max(tick.y);
@@ -285,14 +283,8 @@ pub fn draft_row(
         pos2(right, inside.min_rect().bottom().max(top + first)),
     );
     ui.allocate_rect(row, Sense::hover());
-    dress.tick.paint(
-        ui.painter(),
-        0,
-        pos2(left, top + (first - tick.y) / 2.0),
-        px,
-        false,
-        Color32::from_white_alpha(110),
-    );
+    let spot = pos2(left, top + (first - tick.y) / 2.0);
+    dress.paint_tick(ui.painter(), 0, spot, px, ink.text, 110);
     if std::mem::take(&mut world.live(win).focus_draft) {
         response.request_focus();
     }
@@ -362,7 +354,7 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
     let response = ui
         .interact(rect, Id::unique(("undo", win)), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
-    chunky(ui.painter(), rect, 2.0, accent);
+    dress.block(ui.painter(), rect, 2.0, accent);
     ui.painter().galley(rect.min + vec2(9.0, 5.0), galley, ink);
     if response.clicked() {
         world.undo();

@@ -1,10 +1,12 @@
-use eframe::egui::{self, Color32, Rect, Ui, vec2};
+use eframe::egui::{self, Color32, Painter, Rect, Ui, vec2};
 
 use crate::{
     alive::Walker,
     model::Look,
-    skin::{Dress, FONTS},
-    widgets::{Button, Icon, button, chunky, icon_at, icon_size, label, on, one_line, text_in},
+    skin::{Dress, FONTS, Sheet},
+    smooth,
+    theme::Part,
+    widgets::{Button, Icon, button, icon_at, icon_size, label, on, one_line, text_in},
     world::{Target, World},
 };
 
@@ -49,7 +51,11 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
             });
             gallery(ui, world, dress, &mut look);
             mixing(ui, world, dress, &mut look, target);
-            sliders(ui, dress, &mut look);
+            let mixed = [&look.critter, &look.tick, &look.drift, &look.scene]
+                .iter()
+                .any(|part| part.is_some());
+            let pixels = mixed || !world.skins.theme(&look.theme).spec.smooth;
+            sliders(ui, dress, &mut look, pixels);
             wardrobe(ui, world, dress, &mut look);
             ui.add_space(44.0);
             if look != before
@@ -115,23 +121,8 @@ fn preview(ui: &mut Ui, world: &mut World, target: Target, look: &Look) {
     let theirs = world.skins.dress(ui.ctx(), look);
     let (rect, _) = ui.allocate_exact_size(vec2(270.0, 270.0), egui::Sense::hover());
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-    let floor = rect.bottom() - 4.0;
     if target == Target::Board {
-        painter.rect_filled(rect, 0.0, theirs.palette.sky);
-        theirs.sky.tile(&painter, rect, theirs.px, true);
-        let tall = theirs.horizon.size.y * theirs.px;
-        let ground = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - tall), rect.max);
-        theirs.horizon.tile(&painter, ground, theirs.px, false);
-        text_in(
-            ui,
-            &theirs,
-            rect.min + vec2(14.0, 14.0),
-            egui::Align2::LEFT_TOP,
-            "Gremlist",
-            1.3,
-            theirs.palette.sky_ink,
-        );
-        walker(&theirs, true).paint(&painter, floor, rect.left(), rect.right(), time);
+        preview_board(ui, &painter, &theirs, rect, time);
         return;
     }
     let area = Rect::from_min_max(rect.min + vec2(0.0, theirs.headroom()), rect.max);
@@ -139,40 +130,128 @@ fn preview(ui: &mut Ui, world: &mut World, target: Target, look: &Look) {
     theirs.paint_note(&painter, paper, time);
     let body = theirs.body(paper);
     crate::alive::drift(&painter, &theirs, body, 3, time);
-    walker(&theirs, false).paint(
-        &painter,
-        paper.top(),
-        paper.left() + 18.0,
-        paper.right() - 18.0,
-        time,
-    );
-    if target == Target::Pomodoro {
-        let px = theirs.px;
-        let size = theirs.timer.size * px;
-        let frame = (time * 1.5) as u32 % theirs.timer.frames;
-        theirs.timer.paint(
+    if let Some(sheet) = &theirs.critter {
+        walker(&theirs, sheet, false).paint(
             &painter,
-            frame,
-            body.center() - size / 2.0,
-            px,
+            paper.top(),
+            paper.left() + 18.0,
+            paper.right() - 18.0,
+            time,
+        );
+    }
+    if target == Target::Pomodoro {
+        preview_timer(&painter, &theirs, body, time);
+    } else {
+        preview_tasks(ui, &painter, &theirs, body);
+    }
+}
+
+fn preview_board(ui: &Ui, painter: &Painter, theirs: &Dress, rect: Rect, time: f64) {
+    let round = if theirs.smooth { smooth::ROUND } else { 0 };
+    painter.rect_filled(rect, round, theirs.palette.sky);
+    if theirs.smooth && theirs.sky.is_none() {
+        smooth::outline(painter, rect, round, theirs.palette.line);
+        for (left, wide) in [(12.0, 68.0), (88.0, 170.0)] {
+            let panel = Rect::from_min_size(rect.min + vec2(left, 46.0), vec2(wide, 212.0));
+            painter.rect_filled(panel, smooth::SOFT, theirs.palette.panel);
+            smooth::outline(painter, panel, smooth::SOFT, theirs.palette.line);
+        }
+        preview_lines(painter, theirs, rect);
+    }
+    if let Some(sky) = &theirs.sky {
+        sky.tile(painter, rect, theirs.px, true);
+    }
+    if let Some(horizon) = &theirs.horizon {
+        let tall = horizon.size.y * theirs.px;
+        let ground = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - tall), rect.max);
+        horizon.tile(painter, ground, theirs.px, false);
+    }
+    text_in(
+        ui,
+        theirs,
+        rect.min + vec2(14.0, 14.0),
+        egui::Align2::LEFT_TOP,
+        "Gremlist",
+        1.3,
+        theirs.palette.sky_ink,
+    );
+    if let (Some(sheet), Some(_)) = (&theirs.critter, &theirs.horizon) {
+        let floor = rect.bottom() - 4.0;
+        walker(theirs, sheet, true).paint(painter, floor, rect.left(), rect.right(), time);
+    }
+}
+
+fn preview_lines(painter: &Painter, theirs: &Dress, rect: Rect) {
+    let palette = &theirs.palette;
+    let line = |x: f32, y: f32, wide: f32, color: Color32| {
+        let bar = Rect::from_min_size(rect.min + vec2(x, y), vec2(wide, 4.0));
+        painter.rect_filled(bar, 2, color);
+    };
+    let ink = palette.panel_ink.gamma_multiply(0.45);
+    for (y, wide) in [(60.0, 44.0), (76.0, 36.0), (92.0, 48.0)] {
+        line(22.0, y, wide, ink);
+    }
+    line(22.0, 238.0, 48.0, palette.accent);
+    for (y, wide) in [(64.0, 96.0), (88.0, 128.0), (112.0, 74.0), (136.0, 112.0)] {
+        let square = Rect::from_min_size(rect.min + vec2(100.0, y - 3.0), vec2(10.0, 10.0));
+        smooth::tick(
+            painter,
+            square,
             false,
-            Color32::WHITE,
+            palette.accent,
+            palette.panel_ink,
+            1.0,
+        );
+        line(118.0, y, wide, ink);
+    }
+}
+
+fn preview_timer(painter: &Painter, theirs: &Dress, body: Rect, time: f64) {
+    let Some(timer) = &theirs.timer else {
+        let track = theirs.palette.ink.gamma_multiply(0.12);
+        smooth::ring(
+            painter,
+            body.center(),
+            70.0,
+            0.35,
+            track,
+            theirs.palette.accent,
+        );
+        painter.text(
+            body.center(),
+            egui::Align2::CENTER_CENTER,
+            "16:15",
+            theirs.font(1.8),
+            theirs.palette.ink,
         );
         return;
-    }
-    let px = crate::widgets::small_px(&theirs, ui);
-    let tick = theirs.tick.size * px;
+    };
+    let size = timer.size * theirs.px;
+    let frame = (time * 1.5) as u32 % timer.frames;
+    timer.paint(
+        painter,
+        frame,
+        body.center() - size / 2.0,
+        theirs.px,
+        false,
+        Color32::WHITE,
+    );
+}
+
+fn preview_tasks(ui: &Ui, painter: &Painter, theirs: &Dress, body: Rect) {
+    let px = crate::widgets::small_px(theirs, ui);
+    let tick = theirs.tick_size(px);
     let line = tick.y.max(theirs.font(1.0).size * 1.3) + 5.0;
-    for (i, (text, done)) in [("Feed the gremlin", true), ("Do the thing", false)]
-        .iter()
-        .enumerate()
-    {
+    let texts = if theirs.smooth {
+        ["Reply to Sam", "Book tickets"]
+    } else {
+        ["Feed the gremlin", "Do the thing"]
+    };
+    for (i, (text, done)) in texts.into_iter().zip([true, false]).enumerate() {
         let at = body.min + vec2(0.0, i as f32 * line);
-        let frame = if *done { theirs.tick.frames - 1 } else { 0 };
-        theirs
-            .tick
-            .paint(&painter, frame, at, px, false, Color32::WHITE);
-        let color = if *done {
+        let frame = if done { theirs.tick_frames() - 1 } else { 0 };
+        theirs.paint_tick(painter, frame, at, px, theirs.palette.ink, 255);
+        let color = if done {
             theirs.palette.faint
         } else {
             theirs.palette.ink
@@ -189,9 +268,9 @@ fn preview(ui: &mut Ui, world: &mut World, target: Target, look: &Look) {
     }
 }
 
-fn walker(dress: &Dress, slow: bool) -> Walker<'_> {
+fn walker<'a>(dress: &'a Dress, sheet: &'a Sheet, slow: bool) -> Walker<'a> {
     Walker {
-        sheet: &dress.critter,
+        sheet,
         spec: &dress.critter_spec,
         seed: 5,
         px: dress.px,
@@ -234,24 +313,8 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                 } else {
                     0.1
                 };
-                chunky(ui.painter(), rect, 2.0, ink.gamma_multiply(strength));
-                let area =
-                    Rect::from_center_size(rect.center_top() + vec2(0.0, 54.0), vec2(72.0, 58.0));
-                let paper = theirs.snapped(area);
-                let paper =
-                    paper.translate(vec2(((area.width() - paper.width()) / 2.0).round(), 0.0));
-                theirs.paint_note(ui.painter(), paper, 0.0);
-                let still = Walker {
-                    speed: 0.0,
-                    ..walker(&theirs, false)
-                };
-                still.paint(
-                    ui.painter(),
-                    paper.top(),
-                    paper.left() + 10.0,
-                    paper.right() - 10.0,
-                    0.0,
-                );
+                gallery_card(ui.painter(), dress, rect, strength, chosen);
+                thumbnail(ui.painter(), &theirs, rect);
                 let words = one_line(ui, name, dress.font(0.85), ink, wide - 8.0);
                 let at = egui::pos2(
                     rect.center().x - words.size().x / 2.0,
@@ -262,8 +325,10 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                 {
+                    let weird = weird_for(world, &look.theme, id, look.weird);
                     *look = Look {
                         theme: id.clone(),
+                        weird,
                         critter: None,
                         tick: None,
                         drift: None,
@@ -278,6 +343,48 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                 }
             }
         });
+}
+
+fn weird_for(world: &World, from: &str, to: &str, weird: u8) -> u8 {
+    let smooth = |id: &str| world.skins.theme(id).spec.smooth;
+    match (smooth(from), smooth(to)) {
+        (_, true) => Look::of(to).weird.min(weird),
+        (true, false) if weird == 0 => Look::of(to).weird,
+        _ => weird,
+    }
+}
+
+fn gallery_card(painter: &Painter, dress: &Dress, rect: Rect, strength: f32, chosen: bool) {
+    let ink = dress.palette.panel_ink;
+    if !dress.smooth {
+        dress.block(painter, rect, 2.0, ink.gamma_multiply(strength));
+        return;
+    }
+    painter.rect_filled(rect, smooth::SOFT, ink.gamma_multiply(strength * 0.5));
+    if chosen {
+        let edge = egui::Stroke::new(2.0, dress.palette.accent);
+        painter.rect_stroke(rect, smooth::SOFT, edge, egui::StrokeKind::Inside);
+    }
+}
+
+fn thumbnail(painter: &Painter, theirs: &Dress, card: Rect) {
+    let area = Rect::from_center_size(card.center_top() + vec2(0.0, 54.0), vec2(72.0, 58.0));
+    let paper = theirs.snapped(area);
+    let paper = paper.translate(vec2(((area.width() - paper.width()) / 2.0).round(), 0.0));
+    if theirs.frame.is_none() {
+        let palette = &theirs.palette;
+        smooth::thumbnail(painter, paper, &theirs.card(), palette.ink, palette.accent);
+        return;
+    }
+    theirs.paint_note(painter, paper, 0.0);
+    if let Some(sheet) = &theirs.critter {
+        let still = Walker {
+            speed: 0.0,
+            ..walker(theirs, sheet, false)
+        };
+        let (from, to) = (paper.left() + 10.0, paper.right() - 10.0);
+        still.paint(painter, paper.top(), from, to, 0.0);
+    }
 }
 
 fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Target) {
@@ -296,13 +403,38 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
         .collect();
     let spec = &world.skins.theme(&look.theme).spec;
     let (theme, font) = (look.theme.clone(), spec.font.clone());
-    pick(ui, dress, "Creature", &themes, &theme, &mut look.critter);
+    let before = (look.critter.clone(), look.drift.clone());
+    let creatures = offering(world, &themes, Part::Critter);
+    pick(ui, dress, "Creature", &creatures, &theme, &mut look.critter);
     pick(ui, dress, "Tick boxes", &themes, &theme, &mut look.tick);
-    pick(ui, dress, "Floating bits", &themes, &theme, &mut look.drift);
+    let bits = offering(world, &themes, Part::Drift);
+    pick(ui, dress, "Floating bits", &bits, &theme, &mut look.drift);
     if target == Target::Board {
         pick(ui, dress, "Scenery", &themes, &theme, &mut look.scene);
     }
     pick(ui, dress, "Lettering", &fonts, &font, &mut look.font);
+    let brought_in_movement = (look.critter.clone(), look.drift.clone()) != before;
+    if brought_in_movement && spec_is_smooth(world, &theme) && look.weird == 0 {
+        look.weird = Look::of("plain").weird;
+    }
+}
+
+fn offering(world: &World, all: &[(String, String)], part: Part) -> Vec<(String, String)> {
+    all.iter()
+        .map(|(id, name)| {
+            let theme = world.skins.theme(id);
+            let name = if theme.art.contains_key(&part) {
+                name.clone()
+            } else {
+                format!("{name} (none)")
+            };
+            (id.clone(), name)
+        })
+        .collect()
+}
+
+fn spec_is_smooth(world: &World, theme: &str) -> bool {
+    world.skins.theme(theme).spec.smooth
 }
 
 fn pick(
@@ -349,7 +481,7 @@ fn pick(
         if icon_at(
             ui,
             dress,
-            Icon::Play,
+            Icon::Next,
             egui::pos2(rect.right() - step / 2.0, y),
             ink,
             "Next",
@@ -378,7 +510,7 @@ fn pick(
     }
 }
 
-fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look) {
+fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
     label(ui, dress, "Go further", 1.1, ink);
@@ -421,7 +553,9 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look) {
                     .step_by(0.05)
                     .custom_formatter(share),
             );
-            row(ui, "Pixel size", egui::Slider::new(&mut look.pixel, 2..=5));
+            if pixels {
+                row(ui, "Pixel size", egui::Slider::new(&mut look.pixel, 2..=5));
+            }
             row(
                 ui,
                 "Text size",

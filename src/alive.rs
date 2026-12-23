@@ -5,7 +5,7 @@ use eframe::egui::{Align2, Color32, Painter, Rect, Ui, Vec2, pos2, vec2};
 use crate::{
     skin::{Dress, Sheet},
     theme::{CritterSpec, Motion},
-    widgets::{chunky, on},
+    widgets::on,
     world::{Live, dice, unit},
 };
 
@@ -64,9 +64,11 @@ pub fn drift(painter: &Painter, dress: &Dress, area: Rect, seed: u64, time: f64)
     if !dress.moves() || area.width() < 20.0 || area.height() < 20.0 {
         return;
     }
+    let Some(sheet) = &dress.drift else {
+        return;
+    };
     let painter = painter.with_clip_rect(area.intersect(painter.clip_rect()));
     let extra = if dress.look.weird == 3 { 3 } else { 1 };
-    let sheet = &dress.drift;
     let size = sheet.size * dress.px;
     let time = time as f32 * dress.speed();
     for i in 0..u64::from(dress.drift_spec.count.min(40)) * extra {
@@ -102,14 +104,17 @@ pub fn effects(ui: &Ui, dress: &Dress, live: &mut Live, bubble: Rect, time: f64)
         ui.scope_id().with("effects"),
     ));
     live.sparks.retain(|s| time - s.born < 0.9);
-    for spark in &live.sparks {
+    for (spark, burst) in live.sparks.iter().zip(std::iter::repeat(&dress.burst)) {
+        let Some(burst) = burst else {
+            break;
+        };
         let age = (time - spark.born) as f32;
         let at = spark.from + spark.speed * age + vec2(0.0, 320.0 * age * age);
         let fade = Color32::from_white_alpha(((1.0 - age / 0.9) * 2.0 * 255.0).min(255.0) as u8);
-        dress.burst.paint(
+        burst.paint(
             &painter,
             spark.frame,
-            at - dress.burst.size * dress.px / 2.0,
+            at - burst.size * dress.px / 2.0,
             dress.px,
             false,
             fade,
@@ -118,7 +123,7 @@ pub fn effects(ui: &Ui, dress: &Dress, live: &mut Live, bubble: Rect, time: f64)
     if live.cheer.as_ref().is_some_and(|(until, _)| *until < time) {
         live.cheer = None;
     }
-    if let Some((_, word)) = &live.cheer {
+    if let Some((_, word)) = live.cheer.as_ref().filter(|(_, word)| !word.is_empty()) {
         let ink = on(dress.palette.accent);
         let galley = painter.layout_no_wrap(word.clone(), dress.font(0.85), ink);
         let size = galley.size() + vec2(14.0, 6.0);
@@ -129,7 +134,7 @@ pub fn effects(ui: &Ui, dress: &Dress, live: &mut Live, bubble: Rect, time: f64)
             (bubble.left() - size.x - 4.0).max(screen.left())
         };
         let rect = Rect::from_min_size(pos2(x, (bubble.top() - 2.0).max(screen.top())), size);
-        chunky(&painter, rect, 2.0, dress.palette.accent);
+        dress.block(&painter, rect, 2.0, dress.palette.accent);
         painter.galley(
             Align2::CENTER_CENTER
                 .anchor_size(rect.center(), galley.size())
@@ -142,10 +147,15 @@ pub fn effects(ui: &Ui, dress: &Dress, live: &mut Live, bubble: Rect, time: f64)
 
 pub fn keep_moving(ui: &Ui, dress: &Dress, live: &Live, time: f64) {
     let busy = !live.sparks.is_empty() || live.ticked.values().any(|t| time - t < 1.2);
-    let wait = if busy && dress.moves() {
+    let weird = if dress.animated() {
+        dress.look.weird
+    } else {
+        0
+    };
+    let wait = if busy && weird > 0 {
         33
     } else {
-        match dress.look.weird {
+        match weird {
             0 if live.cheer.is_some() || busy => 200,
             0 => return,
             1 => 170,
@@ -157,7 +167,7 @@ pub fn keep_moving(ui: &Ui, dress: &Dress, live: &Live, time: f64) {
 }
 
 pub fn sway(dress: &Dress, seed: u64, time: f64) -> Vec2 {
-    if dress.look.weird < 3 {
+    if dress.look.weird < 3 || dress.frame.is_none() {
         return Vec2::ZERO;
     }
     let t = time as f32 * 1.7 + unit(seed) * 6.0;

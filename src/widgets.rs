@@ -3,7 +3,10 @@ use eframe::egui::{
     pos2, vec2,
 };
 
-use crate::skin::{Dress, readable};
+use crate::{
+    skin::{Dress, readable},
+    smooth,
+};
 
 #[derive(Clone, Copy)]
 pub enum Icon {
@@ -22,6 +25,7 @@ pub enum Icon {
     Pause,
     Skip,
     Minus,
+    Next,
 }
 
 pub fn small_px(dress: &Dress, ui: &Ui) -> f32 {
@@ -46,16 +50,27 @@ pub fn chunky(painter: &Painter, rect: Rect, px: f32, fill: Color32) {
 }
 
 pub fn paint_icon(ui: &Ui, dress: &Dress, icon: Icon, center: Pos2, color: Color32) {
+    if dress.smooth {
+        smooth::icon(ui.painter(), icon, center, 14.0, color);
+        return;
+    }
+    let frame = match icon {
+        Icon::Next => Icon::Play,
+        other => other,
+    };
     let px = small_px(dress, ui);
     let ppp = ui.ctx().pixels_per_point();
     let at = center - dress.icons.size * px / 2.0;
     let at = pos2((at.x * ppp).round() / ppp, (at.y * ppp).round() / ppp);
     dress
         .icons
-        .paint(ui.painter(), icon as u32, at, px, false, color);
+        .paint(ui.painter(), frame as u32, at, px, false, color);
 }
 
 pub fn icon_size(ui: &Ui, dress: &Dress) -> f32 {
+    if dress.smooth {
+        return 28.0;
+    }
     13.0 * small_px(dress, ui)
 }
 
@@ -85,11 +100,12 @@ pub fn icon_for(
         .interact(rect, id, Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
     if response.hovered() {
-        chunky(
+        let shade = if dress.smooth { 0.12 } else { 0.22 };
+        dress.block(
             ui.painter(),
             rect,
             small_px(dress, ui),
-            color.gamma_multiply(0.22),
+            color.gamma_multiply(shade),
         );
     }
     paint_icon(ui, dress, icon, center, color);
@@ -109,10 +125,10 @@ pub fn button(ui: &mut Ui, dress: &Dress, button: Button) -> Response {
     let px = small_px(dress, ui);
     let font = dress.font(0.95);
     let tall = (font.size + 14.0).round();
-    let icon_wide = if button.icon.is_some() {
-        13.0 * px
-    } else {
-        0.0
+    let icon_wide = match button.icon {
+        Some(_) if dress.smooth => 22.0,
+        Some(_) => 13.0 * px,
+        None => 0.0,
     };
     let text_room = if button.wide {
         (ui.available_width() - 20.0 - icon_wide).max(20.0)
@@ -127,17 +143,23 @@ pub fn button(ui: &mut Ui, dress: &Dress, button: Button) -> Response {
     };
     let (rect, response) = ui.allocate_exact_size(vec2(wide, tall), Sense::click());
     if ui.is_rect_visible(rect) {
+        let glow = if dress.smooth { 0.08 } else { 0.18 };
         let fill = if response.hovered() {
-            button.fill.lerp_to_gamma(button.ink, 0.18)
+            button.fill.lerp_to_gamma(button.ink, glow)
         } else {
             button.fill
         };
-        chunky(ui.painter(), rect, px, fill);
+        dress.block(ui.painter(), rect, px, fill);
         if response.has_focus() {
+            let (round, thick) = if dress.smooth {
+                (smooth::SOFT, 1.0)
+            } else {
+                (0, px)
+            };
             ui.painter().rect_stroke(
                 rect.shrink(px),
-                0.0,
-                Stroke::new(px, button.ink),
+                round,
+                Stroke::new(thick, button.ink),
                 egui::StrokeKind::Inside,
             );
         }
@@ -224,14 +246,14 @@ pub fn resize_window(ui: &Ui, area: Rect, grip: f32) {
 pub fn wear(ui: &mut Ui, dress: &Dress, ink: Color32, paper: Color32) {
     let palette = &dress.palette;
     let style = ui.style_mut();
-    let square = egui::CornerRadius::ZERO;
+    let corners = egui::CornerRadius::same(if dress.smooth { smooth::SOFT } else { 0 });
     let visuals = &mut style.visuals;
     visuals.override_text_color = Some(ink);
     visuals.selection.bg_fill = palette.accent.gamma_multiply(0.45);
     visuals.selection.stroke = Stroke::new(1.0, ink);
     visuals.text_cursor.stroke = Stroke::new(2.0, ink);
     visuals.text_edit_bg_color = Some(paper.lerp_to_gamma(ink, 0.08));
-    let soft = paper.lerp_to_gamma(ink, 0.2);
+    let soft = paper.lerp_to_gamma(ink, if dress.smooth { 0.1 } else { 0.2 });
     for state in [
         &mut visuals.widgets.inactive,
         &mut visuals.widgets.hovered,
@@ -239,11 +261,15 @@ pub fn wear(ui: &mut Ui, dress: &Dress, ink: Color32, paper: Color32) {
         &mut visuals.widgets.open,
         &mut visuals.widgets.noninteractive,
     ] {
-        state.corner_radius = square;
+        state.corner_radius = corners;
         state.bg_fill = soft;
         state.weak_bg_fill = soft;
         state.fg_stroke = Stroke::new(1.0, ink);
-        state.bg_stroke = Stroke::NONE;
+        state.bg_stroke = if dress.smooth {
+            Stroke::new(1.0, palette.line)
+        } else {
+            Stroke::NONE
+        };
         state.expansion = 0.0;
     }
     visuals.widgets.hovered.bg_fill = paper.lerp_to_gamma(ink, 0.35);
