@@ -71,7 +71,7 @@ pub fn show(ui: &mut Ui, world: &mut World) {
     );
     let side = Rect::from_min_size(
         area.min,
-        vec2((area.width() * 0.28).clamp(180.0, 250.0), area.height()),
+        vec2((area.width() * 0.28).clamp(210.0, 250.0), area.height()),
     );
     let main = Rect::from_min_max(pos2(side.right() + 12.0, area.top()), area.max);
     panels(ui, &dress, side, main);

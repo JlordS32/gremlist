@@ -94,6 +94,9 @@ fn on_screen(mut place: Place) -> Place {
 fn show(ui: &mut egui::Ui, world: &Mutex<World>, win: Win) {
     let mut world = lock(world);
     let ctx = ui.ctx().clone();
+    if !std::mem::replace(&mut world.live(win).frameless, true) {
+        platform::remove_frames();
+    }
     let before = world.windows();
     let looks = (world.data.board_look.clone(), world.lost.is_some());
     let (rect, minimized, close) = ctx.input(|i| {

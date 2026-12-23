@@ -26,29 +26,35 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
             };
             let before = look.clone();
             ui.add_space(8.0);
-            ui.horizontal_top(|ui| {
-                preview(ui, world, target, &look);
-                ui.vertical(|ui| {
-                    if chip(
-                        ui,
-                        dress,
-                        Some(Icon::Dice),
-                        "Surprise me",
-                        dress.palette.accent,
-                    ) {
-                        look = world.surprise();
-                    }
-                    if chip(ui, dress, Some(Icon::Note), "Use this everywhere", soft) {
-                        world.dress_everything(&look, ui.input(|i| i.time));
-                    }
-                    if chip(ui, dress, Some(Icon::Back), "Start again", soft) {
-                        look = Look::of(&look.theme);
-                    }
-                    if target == Target::NewNotes {
-                        ui.checkbox(&mut world.data.surprise_new, "Surprise me every time");
-                    }
+            let mut choices = |ui: &mut Ui, world: &mut World| {
+                if chip(
+                    ui,
+                    dress,
+                    Some(Icon::Dice),
+                    "Surprise me",
+                    dress.palette.accent,
+                ) {
+                    look = world.surprise();
+                }
+                if chip(ui, dress, Some(Icon::Note), "Use this everywhere", soft) {
+                    world.dress_everything(&look, ui.input(|i| i.time));
+                }
+                if chip(ui, dress, Some(Icon::Back), "Start again", soft) {
+                    look = Look::of(&look.theme);
+                }
+                if target == Target::NewNotes {
+                    ui.checkbox(&mut world.data.surprise_new, "Surprise me every time");
+                }
+            };
+            if ui.available_width() < 280.0 + 13.0 * dress.font(1.0).size {
+                preview(ui, world, target, &before);
+                ui.horizontal_wrapped(|ui| choices(ui, world));
+            } else {
+                ui.horizontal_top(|ui| {
+                    preview(ui, world, target, &before);
+                    ui.vertical(|ui| choices(ui, world));
                 });
-            });
+            }
             gallery(ui, world, dress, &mut look);
             mixing(ui, world, dress, &mut look, target);
             let mixed = [&look.critter, &look.tick, &look.drift, &look.scene]

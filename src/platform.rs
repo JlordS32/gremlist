@@ -4,16 +4,22 @@ mod imp {
 
     use windows_sys::{
         Win32::{
+            Foundation::{HWND, LPARAM},
+            Graphics::Dwm::{
+                DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE,
+                DWMWCP_DONOTROUND, DwmSetWindowAttribute,
+            },
             Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY},
             System::Registry::{
                 HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
                 RegSetKeyValueW,
             },
+            System::Threading::GetCurrentThreadId,
             UI::{
                 HiDpi::GetDpiForSystem,
                 WindowsAndMessaging::{
-                    GetSystemMetrics, MB_ICONERROR, MB_OK, MessageBoxW, SM_CXVIRTUALSCREEN,
-                    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+                    EnumThreadWindows, GetSystemMetrics, MB_ICONERROR, MB_OK, MessageBoxW,
+                    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
                 },
             },
         },
@@ -88,6 +94,22 @@ mod imp {
         }
     }
 
+    unsafe extern "system" fn remove_frame(window: HWND, _: LPARAM) -> i32 {
+        for (attribute, value) in [
+            (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND as u32),
+            (DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE),
+        ] {
+            unsafe {
+                DwmSetWindowAttribute(window, attribute as u32, (&raw const value).cast(), 4);
+            }
+        }
+        1
+    }
+
+    pub fn remove_frames() {
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(remove_frame), 0) };
+    }
+
     pub fn jingle() {
         static WAV: OnceLock<Vec<u8>> = OnceLock::new();
         let wav = WAV.get_or_init(super::chime);
@@ -120,6 +142,8 @@ mod imp {
     pub fn screen() -> Option<[f32; 4]> {
         None
     }
+
+    pub fn remove_frames() {}
 
     pub fn jingle() {
         let _ = super::chime();

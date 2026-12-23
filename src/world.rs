@@ -67,6 +67,7 @@ pub struct Writing {
 pub struct Live {
     pub start: Place,
     pub shown: bool,
+    pub frameless: bool,
     pub menu: bool,
     pub sure: bool,
     pub draft: String,
