@@ -94,8 +94,11 @@ pub fn show(ui: &mut Ui, world: &mut World) {
         child
     };
     let mut left = inner(ui, side, "side");
-    sidebar(&mut left, world, &dress);
+    egui::ScrollArea::vertical()
+        .id_salt("sidebar")
+        .show(&mut left, |ui| sidebar(ui, world, &dress));
     let mut right = inner(ui, main, "main");
+    warnings(&mut right, world, &dress);
     match world.page {
         Page::DressUp => dressup::show(&mut right, world, &dress),
         page => tasks(&mut right, world, &dress, page),
@@ -109,6 +112,39 @@ pub fn show(ui: &mut Ui, world: &mut World) {
     let live = world.live(win);
     effects(ui, &dress, live, bubble, time);
     keep_moving(ui, &dress, live, time);
+}
+
+fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
+    let accent = dress.palette.accent;
+    let warning = |ui: &mut Ui, text: &str| {
+        egui::Frame::new()
+            .fill(accent)
+            .inner_margin(8)
+            .show(ui, |ui| label(ui, dress, text, 0.9, on(accent)));
+    };
+    if let Some(trouble) = &world.trouble {
+        warning(ui, &format!("{trouble}. Press Quit twice to leave anyway."));
+    }
+    if let Some(notice) = world.notice.clone() {
+        warning(ui, &notice);
+        let ink = dress.palette.panel_ink;
+        let fill = dress.palette.panel.lerp_to_gamma(ink, 0.12);
+        if button(
+            ui,
+            dress,
+            Button {
+                text: "Got it",
+                icon: None,
+                fill,
+                ink,
+                wide: false,
+            },
+        )
+        .clicked()
+        {
+            world.notice = None;
+        }
+    }
 }
 
 fn scenery(ui: &Ui, world: &mut World, dress: &Dress, screen: Rect, time: f64) {
@@ -164,6 +200,7 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .collect();
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
+        .id_salt("notes")
         .max_height((ui.available_height() - foot).max(60.0))
         .show(ui, |ui| {
             for (id, name, left, open) in list {
@@ -358,9 +395,6 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
         }
     });
     ui.add_space(6.0);
-    if let Some(trouble) = &world.trouble {
-        label(ui, dress, trouble, 0.9, ink);
-    }
     egui::ScrollArea::vertical()
         .id_salt(("tasks", page == Page::Done))
         .auto_shrink([false, false])

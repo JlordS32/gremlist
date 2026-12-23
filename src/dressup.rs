@@ -432,7 +432,7 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look) {
             row(
                 ui,
                 "See-through",
-                egui::Slider::new(&mut look.solid, 1.0..=0.3)
+                egui::Slider::new(&mut look.solid, 1.0..=0.55)
                     .step_by(0.05)
                     .custom_formatter(|v, _| format!("{:.0}%", (1.0 - v) * 100.0)),
             );

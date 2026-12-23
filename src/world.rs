@@ -4,8 +4,9 @@ use eframe::egui::{Pos2, Vec2, ViewportId};
 
 use crate::{
     model::{Data, Look, Note, Phase, Place, Task, strip_bullet},
+    platform,
     skin::{Dress, FONTS, Skins},
-    store::Store,
+    store::{Loaded, Store},
     theme,
 };
 
@@ -89,6 +90,7 @@ pub struct World {
     pub quit: bool,
     pub trouble: Option<String>,
     pub starts_with_pc: bool,
+    pub notice: Option<String>,
     saved: Data,
 }
 
@@ -110,17 +112,36 @@ pub fn unit(seed: u64) -> f32 {
 }
 
 impl World {
-    pub fn new(store: Store, quiet: bool) -> Self {
+    pub fn new(store: Store, quiet: bool) -> std::io::Result<Self> {
         let themes = theme::load_all(&store.folder.join("themes"));
-        let loaded = store.load();
-        let first_time = loaded.is_none();
-        let mut data = loaded.unwrap_or_else(first_run);
+        let loaded = store.load()?;
+        let first_time = matches!(loaded, Loaded::FirstTime);
+        let mut notice = None;
+        let mut data = match loaded {
+            Loaded::Notes(data) => data,
+            Loaded::FirstTime => first_run(),
+            Loaded::Recovered(Some(data)) => {
+                notice = Some(
+                    "Your notes file was damaged, so this is the last backup. The damaged file was kept."
+                        .to_owned(),
+                );
+                data
+            }
+            Loaded::Recovered(None) => {
+                notice = Some(
+                    "Your notes file could not be read and there was no backup. The damaged file was kept."
+                        .to_owned(),
+                );
+                Data::default()
+            }
+        };
         let saved = data.clone();
+        let quiet = quiet && notice.is_none();
         data.board_place.open = !quiet || first_time;
         if data.pomodoro.ends.is_some_and(|ends| ends <= now()) {
             data.pomodoro.restart();
         }
-        Self {
+        let mut world = Self {
             data,
             saved,
             skins: Skins::new(themes),
@@ -134,20 +155,49 @@ impl World {
             raise: None,
             quit: false,
             trouble: None,
-            starts_with_pc: crate::platform::starts_with_pc(),
+            starts_with_pc: platform::starts_with_pc(),
+            notice,
+        };
+        if world.starts_with_pc {
+            platform::start_with_pc(true);
+        }
+        for (note, text) in std::mem::take(&mut world.data.drafts) {
+            world.add_lines(note, &text);
+        }
+        Ok(world)
+    }
+
+    pub fn keep_draft(&mut self, win: Win) {
+        if let Some(live) = self.live.get_mut(&win) {
+            let (note, text) = (live.draft_note, std::mem::take(&mut live.draft));
+            self.add_lines(note, &text);
         }
     }
 
-    pub fn save_if_changed(&mut self) {
+    pub fn save_if_changed(&mut self) -> bool {
+        self.data.drafts = self
+            .live
+            .values()
+            .filter(|live| !live.draft.trim().is_empty())
+            .map(|live| (live.draft_note, live.draft.clone()))
+            .collect();
+        self.data.drafts.sort();
         if self.data == self.saved {
-            return;
+            return true;
         }
         match self.store.save(&self.data) {
             Ok(()) => {
                 self.saved = self.data.clone();
                 self.trouble = None;
+                true
             }
-            Err(why) => self.trouble = Some(format!("Could not save your notes: {why}")),
+            Err(why) => {
+                if self.trouble.is_none() {
+                    self.open(Win::Board);
+                }
+                self.trouble = Some(format!("Could not save your notes: {why}"));
+                false
+            }
         }
     }
 
@@ -225,6 +275,7 @@ impl World {
             (_, Some((Some([x, y]), _))) => Some([x + step, y + step]),
             _ => None,
         };
+        let pos = pos.map(|pos| self.free_spot(pos, step));
         let look = if self.data.surprise_new {
             self.surprise()
         } else {
@@ -233,6 +284,33 @@ impl World {
         let id = self.data.add_note(look, pos);
         self.live(Win::Note(id)).focus_draft = true;
         self.raise = Some(Win::Note(id));
+    }
+
+    fn free_spot(&self, [mut x, mut y]: [f32; 2], step: f32) -> [f32; 2] {
+        let [wide, tall] = Place::default().size;
+        for _ in 0..40 {
+            if let Some([left, top, width, height]) = platform::screen() {
+                if y + tall > top + height {
+                    y = top + step;
+                }
+                if x + wide > left + width {
+                    x = left + width - wide - step * unit((x + y) as u64) * 6.0;
+                }
+                (x, y) = (x.max(left), y.max(top));
+            }
+            let taken = self.data.notes.iter().any(|n| {
+                n.place.open
+                    && n.place
+                        .pos
+                        .is_some_and(|[a, b]| (a - x).abs() < 12.0 && (b - y).abs() < 12.0)
+            });
+            if !taken {
+                break;
+            }
+            x += step;
+            y += step;
+        }
+        [x, y]
     }
 
     pub fn add_lines(&mut self, note: Option<u64>, text: &str) {

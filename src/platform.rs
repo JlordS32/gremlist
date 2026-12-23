@@ -12,8 +12,8 @@ mod imp {
             UI::{
                 HiDpi::GetDpiForSystem,
                 WindowsAndMessaging::{
-                    GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-                    SM_YVIRTUALSCREEN,
+                    GetSystemMetrics, MB_ICONERROR, MB_OK, MessageBoxW, SM_CXVIRTUALSCREEN,
+                    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
                 },
             },
         },
@@ -58,9 +58,25 @@ mod imp {
         };
     }
 
+    pub fn scale() -> Option<f32> {
+        Some(unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0)
+    }
+
+    pub fn tell(text: &str) {
+        let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                NAME,
+                MB_OK | MB_ICONERROR,
+            )
+        };
+    }
+
     pub fn screen() -> Option<[f32; 4]> {
         unsafe {
-            let scale = GetDpiForSystem().max(96) as f32 / 96.0;
+            let scale = scale()?;
             let [x, y, w, h] = [
                 SM_XVIRTUALSCREEN,
                 SM_YVIRTUALSCREEN,
@@ -92,6 +108,14 @@ mod imp {
     }
 
     pub fn start_with_pc(_: bool) {}
+
+    pub fn scale() -> Option<f32> {
+        None
+    }
+
+    pub fn tell(text: &str) {
+        eprintln!("{text}");
+    }
 
     pub fn screen() -> Option<[f32; 4]> {
         None

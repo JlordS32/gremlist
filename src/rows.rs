@@ -57,9 +57,10 @@ pub fn task_row(
         job.wrap.max_width = wide;
         ui.fonts_mut(|f| f.layout_job(job))
     };
+    let text_right = right - icon_size(ui, dress);
     let area = Rect::from_min_max(
         pos2(text_left, row_top + (first - line) / 2.0),
-        pos2(right, f32::INFINITY),
+        pos2(text_right, f32::INFINITY),
     );
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
     let output = TextEdit::multiline(&mut text)
@@ -67,7 +68,7 @@ pub fn task_row(
         .frame(egui::Frame::NONE)
         .margin(egui::Margin::ZERO)
         .desired_rows(1)
-        .desired_width(right - text_left)
+        .desired_width(text_right - text_left)
         .layouter(&mut layout)
         .show(&mut inside);
     let text_rect = inside.min_rect();
@@ -112,12 +113,13 @@ pub fn task_row(
 
     let at = Pos2::new(left, row_top + (first - tick.y) / 2.0);
     let box_rect = Rect::from_min_size(at, tick);
+    let sense = if win == Win::Board {
+        Sense::click()
+    } else {
+        Sense::click_and_drag()
+    };
     let click = ui
-        .interact(
-            box_rect.expand(4.0),
-            id.with("tick"),
-            Sense::click_and_drag(),
-        )
+        .interact(box_rect.expand(4.0), id.with("tick"), sense)
         .on_hover_cursor(CursorIcon::PointingHand);
     click.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, &item.text));
     let last = dress.tick.frames - 1;
@@ -144,7 +146,7 @@ pub fn task_row(
     if click.dragged()
         && let Some(pointer) = ui.input(|i| i.pointer.interact_pos())
     {
-        ui.data_mut(|d| d.insert_temp(Id::unique("carrying"), (task, pointer.y)));
+        ui.data_mut(|d| d.insert_temp(Id::unique(("carrying", win)), (task, pointer.y)));
     }
 
     if ui.rect_contains_pointer(row) && !ui.ctx().is_being_dragged(click.id) && !text.is_empty() {
@@ -202,8 +204,8 @@ fn neighbour(world: &World, note: u64, task: u64) -> Option<u64> {
     tasks[..at].iter().rev().find(|t| !t.tidied).map(|t| t.id)
 }
 
-pub fn carry(ui: &Ui, world: &mut World, note: u64, rows: &[(u64, Rect)]) {
-    let key = Id::unique("carrying");
+pub fn carry(ui: &Ui, world: &mut World, win: Win, note: u64, rows: &[(u64, Rect)]) {
+    let key = Id::unique(("carrying", win));
     let Some((task, y)) = ui.data_mut(|d| d.remove_temp::<(u64, f32)>(key)) else {
         return;
     };

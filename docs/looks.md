@@ -1,6 +1,6 @@
 # Looks
 
-A look is a folder with one `theme.json` and a few small PNG files. The built-in looks live in `art/themes/<id>/`. Gremlist also reads the same kind of folder from the `themes` folder next to its saved notes, so anyone can add a look without touching the code.
+A look is a folder with one `theme.json` and a few small PNG files. The built-in looks live in `art/themes/<id>/`. Gremlist also reads the same kind of folder from the `themes` folder next to its saved notes, so anyone can add a look without touching the code. Start Gremlist again to load it. If a look is broken it is skipped, and `themes/problems.txt` says why.
 
 All art is pixel art drawn at 1x with hard edges. The app enlarges it 2 to 5 times with no smoothing. PNGs are 32-bit with alpha. Half-transparent pixels are allowed, because the windows are see-through.
 

@@ -3,6 +3,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use crate::model::Data;
@@ -11,6 +12,20 @@ pub struct Store {
     pub folder: PathBuf,
     _lock: Option<File>,
 }
+
+pub enum Loaded {
+    Notes(Data),
+    Recovered(Option<Data>),
+    FirstTime,
+}
+
+enum Found {
+    Good(Data),
+    Damaged,
+    Nothing,
+}
+
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub enum Opened {
     Ready(Store),
@@ -40,34 +55,64 @@ impl Store {
         fs::remove_file(self.folder.join("show")).is_ok()
     }
 
-    pub fn load(&self) -> Option<Data> {
+    pub fn load(&self) -> io::Result<Loaded> {
         let main = self.folder.join("gremlist.json");
         let backup = self.folder.join("gremlist.backup.json");
-        if let Some(data) = read(&main) {
+        let found = read(&main)?;
+        if let Found::Good(data) = found {
             let _ = fs::copy(&main, &backup);
-            return Some(data);
+            return Ok(Loaded::Notes(data));
         }
-        if main.exists() {
+        if matches!(found, Found::Damaged) {
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-            let _ = fs::copy(&main, self.folder.join(format!("damaged-{stamp}.json")));
+            fs::copy(&main, self.folder.join(format!("damaged-{stamp}.json")))?;
         }
-        read(&backup)
+        Ok(match (read(&backup)?, found) {
+            (Found::Good(data), _) => Loaded::Recovered(Some(data)),
+            (_, Found::Damaged) => Loaded::Recovered(None),
+            _ => Loaded::FirstTime,
+        })
     }
 
     pub fn save(&self, data: &Data) -> io::Result<()> {
+        let main = self.folder.join("gremlist.json");
+        let backup = self.folder.join("gremlist.backup.json");
+        if age(&backup).is_some_and(|age| age > DAY) {
+            let _ = fs::copy(&main, &backup);
+        }
         let fresh = self.folder.join("gremlist.json.new");
         let mut file = File::create(&fresh)?;
         file.write_all(&serde_json::to_vec_pretty(data)?)?;
         file.sync_all()?;
         drop(file);
-        fs::rename(fresh, self.folder.join("gremlist.json"))
+        fs::rename(fresh, main)
     }
 }
 
-fn read(path: &Path) -> Option<Data> {
-    let mut data: Data = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    data.clean();
-    Some(data)
+fn age(path: &Path) -> Option<Duration> {
+    fs::metadata(path).ok()?.modified().ok()?.elapsed().ok()
+}
+
+fn read(path: &Path) -> io::Result<Found> {
+    let mut tries = 0;
+    let bytes = loop {
+        match fs::read(path) {
+            Ok(bytes) => break bytes,
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Found::Nothing),
+            Err(why) if tries == 20 => return Err(why),
+            Err(_) => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    };
+    Ok(match serde_json::from_slice::<Data>(&bytes) {
+        Ok(mut data) => {
+            data.clean();
+            Found::Good(data)
+        }
+        Err(_) => Found::Damaged,
+    })
 }
 
 fn home() -> PathBuf {
@@ -105,16 +150,16 @@ mod tests {
     fn what_is_saved_comes_back() {
         let (_, store) = fresh("round");
         store.save(&sample()).unwrap();
-        assert_eq!(store.load(), Some(sample()));
+        assert!(matches!(store.load().unwrap(), Loaded::Notes(data) if data == sample()));
     }
 
     #[test]
     fn a_damaged_file_falls_back_and_is_kept() {
         let (folder, store) = fresh("damaged");
         store.save(&sample()).unwrap();
-        store.load();
+        store.load().unwrap();
         fs::write(folder.join("gremlist.json"), "{ oh no").unwrap();
-        assert_eq!(store.load(), Some(sample()));
+        assert!(matches!(store.load().unwrap(), Loaded::Recovered(Some(data)) if data == sample()));
         let kept = fs::read_dir(folder).unwrap().any(|f| {
             f.unwrap()
                 .file_name()

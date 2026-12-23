@@ -220,7 +220,7 @@ impl Dress {
         let [l, t, r, b] = self.spec.frame.slice.map(|v| v as f32);
         let size = self.frame.size;
         let index = self.frame_index(time);
-        let tint = Color32::from_white_alpha((self.look.solid.clamp(0.2, 1.0) * 255.0) as u8);
+        let tint = Color32::from_white_alpha((self.look.solid.clamp(0.55, 1.0) * 255.0) as u8);
         let columns = runs(paper.width() / self.px, l, r, size.x);
         let rows = runs(paper.height() / self.px, t, b, size.y);
         let mut mesh = Mesh::with_texture(self.frame.texture.id());
@@ -321,12 +321,21 @@ impl Skins {
         };
         let sky = shade(&scene.sky);
         let panel = shade(&scene.panel);
+        let bar = {
+            let art = &self.theme(&id).art[&Part::Frame];
+            let [_, y, _, tall] = spec.frame.bar;
+            let across = art.width() / spec.frame.frames / 2;
+            let [r, g, b, _] = art
+                .get_pixel(across, (y + tall / 2).min(art.height() - 1))
+                .0;
+            shift(Color32::from_rgb(r, g, b), look)
+        };
         let palette = Palette {
             paper,
             ink,
             faint: readable(shade(&spec.colors.faint), paper, 3.0),
             accent: shade(&spec.colors.accent),
-            bar_ink: shade(&spec.colors.bar_ink),
+            bar_ink: readable(shade(&spec.colors.bar_ink), bar, 4.5),
             sky,
             sky_ink: readable(shade(&scene.sky_ink), sky, 4.5),
             panel,

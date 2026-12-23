@@ -153,6 +153,7 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
         None if world.data.pomodoro.phase == Phase::Focus => {
             format!("Round {} of {rounds}", finished % rounds + 1)
         }
+        None if finished == 0 => format!("0 of {rounds} done"),
         None => format!("{} of {rounds} done", (finished + rounds - 1) % rounds + 1),
     };
     let galley = one_line(ui, &caption, dress.font(0.9), faint, area.width());
@@ -218,10 +219,7 @@ fn face(ui: &mut Ui, world: &mut World, dress: &Dress, area: Rect) {
 fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let ink = dress.palette.ink;
     let fill = dress.palette.paper.lerp_to_gamma(ink, 0.14);
-    let before = {
-        let p = &world.data.pomodoro;
-        (p.focus, p.short, p.long)
-    };
+    let before = world.data.pomodoro.length(world.data.pomodoro.phase);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -272,10 +270,7 @@ fn settings(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 world.live(Win::Pomodoro).menu = false;
             }
         });
-    let pomo = &mut world.data.pomodoro;
-    if before != (pomo.focus, pomo.short, pomo.long) && pomo.ends.is_none() {
-        pomo.restart();
-    }
+    world.data.pomodoro.length_changed(before, now());
 }
 
 #[cfg(test)]

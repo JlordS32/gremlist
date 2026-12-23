@@ -77,6 +77,11 @@ impl App {
 }
 
 fn on_screen(mut place: Place) -> Place {
+    if let (Some(pos), Some(scale)) = (&mut place.pos, platform::scale())
+        && place.scale > 0.0
+    {
+        *pos = pos.map(|v| v * place.scale / scale);
+    }
     if let (Some([x, y]), Some([left, top, wide, tall])) = (place.pos, platform::screen()) {
         place.pos = Some([
             x.clamp(left - place.size[0] + 80.0, (left + wide - 80.0).max(left)),
@@ -102,6 +107,7 @@ fn show(ui: &mut egui::Ui, world: &Mutex<World>, win: Win) {
     if let (Some(rect), false, Some(place)) = (rect, minimized, world.place(win)) {
         place.pos = Some([rect.min.x, rect.min.y]);
         place.size = [rect.width(), rect.height()];
+        place.scale = ctx.pixels_per_point();
     }
     match win {
         Win::Board => board::show(ui, &mut world),
@@ -154,12 +160,30 @@ impl eframe::App for App {
             world.raise = Some(Win::Pomodoro);
         }
         let open = world.windows();
-        if world.quit || open.is_empty() {
-            world.save_if_changed();
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+        let away: Vec<_> = world
+            .live
+            .keys()
+            .filter(|win| !open.contains(win))
+            .copied()
+            .collect();
+        for win in away {
+            world.keep_draft(win);
+            world.live.remove(&win);
+        }
+        let nothing_left = open.is_empty() && world.data.pomodoro.ends.is_none();
+        if world.quit || nothing_left {
+            for win in &open {
+                world.keep_draft(*win);
+            }
+            let seen = world.trouble.is_some();
+            if world.save_if_changed() || seen {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            } else {
+                world.quit = false;
+                ctx.request_repaint();
+            }
             return;
         }
-        world.live.retain(|win, _| open.contains(win));
         for win in open {
             let builder = self.builder(&mut world, win, &ctx);
             let shared = self.world.clone();

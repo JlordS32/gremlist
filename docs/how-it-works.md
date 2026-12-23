@@ -28,7 +28,9 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 
 ## Saving
 
-`World` keeps the last saved copy and compares once a second. A save writes a new file and then swaps it in, so a crash cannot leave half a file.
+`World` keeps the last saved copy and compares once a second. A save writes a new file and then swaps it in, so a crash cannot leave half a file. Half-typed tasks are saved as drafts and become tasks at the next start.
+
+A file that is damaged is copied aside and the backup is used, with a warning on the dashboard. A file that exists but cannot be opened stops the start with a message, because loading the backup then would overwrite good notes.
 
 A second copy of Gremlist cannot get the lock on `running.lock`. It leaves a file called `show` and exits, and the first copy opens its dashboard.
 

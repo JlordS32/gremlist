@@ -66,6 +66,7 @@ pub struct Place {
     pub open: bool,
     pub on_top: bool,
     pub pos: Option<[f32; 2]>,
+    pub scale: f32,
     pub size: [f32; 2],
 }
 
@@ -75,6 +76,7 @@ impl Default for Place {
             open: false,
             on_top: false,
             pos: None,
+            scale: 0.0,
             size: [310.0, 390.0],
         }
     }
@@ -199,6 +201,18 @@ impl Pomodoro {
         self.go(next);
     }
 
+    pub fn length_changed(&mut self, before: i64, now: i64) {
+        let length = self.length(self.phase);
+        if length == before {
+            return;
+        }
+        match &mut self.ends {
+            Some(ends) => *ends = (*ends).min(now + length),
+            None if self.left == before => self.left = length,
+            None => self.left = self.left.min(length),
+        }
+    }
+
     pub fn finish_if_due(&mut self, now: i64) -> Option<Phase> {
         if self.ends.is_none_or(|ends| ends > now) {
             return None;
@@ -234,6 +248,7 @@ pub struct Data {
     pub new_look: Look,
     pub surprise_new: bool,
     pub wardrobe: Vec<(String, Look)>,
+    pub drafts: Vec<(Option<u64>, String)>,
 }
 
 impl Default for Data {
@@ -250,6 +265,7 @@ impl Default for Data {
             new_look: Look::default(),
             surprise_new: false,
             wardrobe: Vec::new(),
+            drafts: Vec::new(),
         }
     }
 }
@@ -418,6 +434,28 @@ mod tests {
         pomo.toggle(60_000);
         assert_eq!(pomo.left_at(9_000_000), 24 * 60_000);
         assert_eq!(pomo.finish_if_due(i64::MAX), None);
+    }
+
+    #[test]
+    fn changing_a_length_respects_the_round_in_progress() {
+        let minute = 60_000;
+        let mut pomo = Pomodoro::default();
+        let before = pomo.length(Phase::Focus);
+        pomo.focus = 30;
+        pomo.length_changed(before, 0);
+        assert_eq!(pomo.left, 30 * minute);
+
+        pomo.toggle(0);
+        let before = pomo.length(Phase::Focus);
+        pomo.focus = 5;
+        pomo.length_changed(before, minute);
+        assert_eq!(pomo.ends, Some(6 * minute));
+
+        pomo.toggle(3 * minute);
+        let before = pomo.length(Phase::Focus);
+        pomo.short = 9;
+        pomo.length_changed(before, 3 * minute);
+        assert_eq!(pomo.left, 3 * minute);
     }
 
     #[test]

@@ -202,7 +202,7 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                 .iter()
                 .filter_map(|task| Some((*task, task_row(ui, world, win, dress, id, *task, &ink)?)))
                 .collect();
-            carry(ui, world, id, &rows);
+            carry(ui, world, win, id, &rows);
             draft_row(ui, world, win, dress, Some(id), &ink);
             let all_done = world
                 .data

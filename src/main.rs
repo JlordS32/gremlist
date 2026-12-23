@@ -25,12 +25,18 @@ use crate::{
     world::World,
 };
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() {
+    if let Err(why) = run() {
+        platform::tell(&format!("Gremlist could not start.\n\n{why}"));
+    }
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     let Opened::Ready(store) = Store::open()? else {
         return Ok(());
     };
     let quiet = std::env::args().any(|arg| arg == "--quiet");
-    let world = World::new(store, quiet);
+    let world = World::new(store, quiet)?;
     let picture = image::load_from_memory(include_bytes!("../art/icon.png"))?.to_rgba8();
     let icon = Arc::new(IconData {
         width: picture.width(),
@@ -54,6 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Gremlist",
         options,
         Box::new(move |cc| {
+            cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
             skin::install_fonts(&cc.egui_ctx);
             Ok(Box::new(App::new(world, icon)))
         }),

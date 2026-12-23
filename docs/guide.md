@@ -12,12 +12,14 @@ Each note is its own window. Drag it by the top bar or by its creature. Resize i
 | Press Backspace in an empty task | Remove it |
 | Paste several lines | Add one task for each line |
 | Click a tick box | Finish a task, or bring it back |
-| Drag a tick box up or down | Move the task |
+| Drag a tick box up or down | Move the task, on sticky notes only |
 | Point at a task | Show the pomodoro and delete buttons |
 | Click the creature | Cheer it up |
 | Press X | Put the note away. It stays in the dashboard |
 
 The three dots open the note's menu: stay on top, dress up, pomodoro, all my tasks, clear finished, and delete.
+
+A task you typed without pressing Enter is kept too, when you put the note away or quit.
 
 Clearing finished tasks only hides them from the note. They stay in the dashboard under Done.
 
@@ -29,7 +31,7 @@ A task typed while Everything is chosen goes to a note called Inbox, which is ma
 
 Done lists finished tasks by day, with the note they came from and how many pomodoros they took.
 
-Closing the dashboard leaves your notes and the pomodoro on the desktop. To bring the dashboard back, open Gremlist again or choose All my tasks in any note. Gremlist stops when nothing is left open, or when you press Quit.
+Closing the dashboard leaves your notes and the pomodoro on the desktop. To bring the dashboard back, open Gremlist again or choose All my tasks in any note. Gremlist stops when nothing is left open, or when you press Quit. If a pomodoro is running it stays awake, and the pomodoro comes back when the round ends.
 
 Start with Windows opens your notes, without the dashboard, when you sign in.
 
@@ -50,7 +52,7 @@ Pick what to dress along the top: the dashboard, the pomodoro, new notes, or one
 - **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement. Unhinged adds creatures from other looks.
 - **Wardrobe** keeps looks you like under a name.
 
-Text always keeps enough contrast to read, whatever the colours, unless you choose your own text colour.
+Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.
 
 ## Undo
 
@@ -63,7 +65,7 @@ Everything is in `%APPDATA%\Gremlist`.
 | File | What it is |
 | --- | --- |
 | `gremlist.json` | Your notes, looks and settings |
-| `gremlist.backup.json` | A copy from the last time Gremlist started well |
+| `gremlist.backup.json` | A copy made each time Gremlist starts, and once a day while it runs |
 | `damaged-*.json` | A file that could not be read, kept so nothing is lost |
 | `themes` | Your own looks. See [looks](looks.md) |
 
