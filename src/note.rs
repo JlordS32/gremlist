@@ -4,6 +4,7 @@ use crate::{
     alive::{Walker, drift, effects, keep_moving, sway},
     rows::{Ink, carry, draft_row, task_row, undo_bar},
     skin::Dress,
+    styling,
     widgets::{
         Button, Icon, button, drag_window, icon_at, icon_size, label, on, resize_window, wear,
     },
@@ -171,8 +172,13 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
         faint: dress.palette.faint,
         back: dress.palette.paper,
     };
+    styling::keys(ui, world, win);
+    styling::hold_focus(ui, world, win);
+    let area = ui.available_rect_before_wrap();
+    let bar = styling::bar_height(ui, world, win, dress);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
+        .max_height((area.height() - bar).max(20.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 4.0);
             let Some(note) = world.data.note_mut(id) else {
@@ -210,15 +216,30 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                 .collect();
             carry(ui, world, win, id, &rows);
             draft_row(ui, world, win, dress, Some(id), &ink);
+            if shown.is_empty() && world.live(win).draft.is_empty() {
+                let words = label(ui, dress, "Or just write", 0.95, ink.faint);
+                let link = ui
+                    .interact(words.rect, Id::unique(("write", id)), egui::Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Plain text without tick boxes (Ctrl+Shift+L)");
+                if link.clicked() {
+                    styling::start_writing(world, id);
+                }
+            }
             let all_done = world
                 .data
                 .note(id)
-                .is_some_and(|n| !shown.is_empty() && n.left() == 0);
+                .is_some_and(|n| n.tasks.iter().any(|t| !t.tidied && !t.plain) && n.left() == 0);
             if all_done {
                 ui.add_space(6.0);
                 label(ui, dress, &dress.spec.words.done, 0.95, ink.faint);
             }
         });
+    if bar > 0.0 {
+        let strip = Rect::from_min_max(pos2(area.left(), area.bottom() - bar), area.max);
+        styling::bar(ui, world, id, dress, strip);
+    }
+    styling::let_go(ui);
 }
 
 fn note_menu(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress, on_top: bool, has_done: bool) {

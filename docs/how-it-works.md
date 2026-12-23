@@ -22,10 +22,19 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `alive.rs` | Creatures, floating bits, sparks |
 | `smooth.rs` | Vector drawing for smooth looks: note, tick box, icons, progress ring |
 | `widgets.rs` | Buttons, icons, dragging and resizing |
-| `rows.rs` | Task rows, the add row and the undo bar |
+| `rows.rs` | Task rows, plain text, the add row and the undo bar |
+| `marks.rs` | Which letters are bold, italic, underlined or struck, and how that follows an edit |
+| `styling.rs` | Draws styled text, the bar at the bottom of a note, and its keys |
+| `stats.rs` | The Progress page |
 | `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
 | `platform.rs` | Windows only: starting with Windows, screen size, the sound |
 | `build.rs` | Packs `art/themes` into the program and makes the icon |
+
+## Text
+
+A row is a `Task`. One marked `plain` is a block of text that may hold several lines. `marks` lists runs of letters and their style as `[count, style]`, where style adds up 1 for bold, 2 for italic, 4 for underline and 8 for strikethrough. After each edit the old and new text are compared around the cursor, so styles stay on their letters.
+
+Atkinson has a real bold font. The other fonts have none, so their bold letters are drawn twice, one point apart.
 
 ## Saving
 

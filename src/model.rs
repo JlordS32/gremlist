@@ -1,4 +1,8 @@
+use std::ops::Range;
+
 use serde::{Deserialize, Serialize};
+
+use crate::marks::Marks;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -53,7 +57,7 @@ impl Default for Look {
 impl Look {
     pub fn of(theme: &str) -> Self {
         let weird = match theme {
-            "light" | "dark" => 0,
+            "light" | "dark" | "linen" | "slate" | "sage" | "mono" | "graphite" | "navy" => 0,
             _ => lively(),
         };
         Self {
@@ -73,6 +77,10 @@ pub struct Task {
     pub done: Option<i64>,
     pub tidied: bool,
     pub rounds: u32,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub plain: bool,
+    #[serde(skip_serializing_if = "Marks::is_empty")]
+    pub marks: Marks,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -109,17 +117,21 @@ pub struct Note {
 
 impl Note {
     pub fn left(&self) -> usize {
-        self.tasks.iter().filter(|t| t.done.is_none()).count()
+        self.tasks
+            .iter()
+            .filter(|t| t.done.is_none() && !t.plain)
+            .count()
     }
 
     pub fn name(&self) -> String {
         if !self.title.trim().is_empty() {
             return self.title.trim().to_owned();
         }
-        match self.tasks.iter().find(|t| !t.text.trim().is_empty()) {
-            Some(task) => task.text.trim().to_owned(),
-            None => "Untitled note".into(),
-        }
+        self.tasks
+            .iter()
+            .flat_map(|t| t.text.lines())
+            .find(|line| !line.trim().is_empty())
+            .map_or("Untitled note".into(), |line| line.trim().to_owned())
     }
 }
 
@@ -264,6 +276,8 @@ pub struct Data {
     pub surprise_new: bool,
     pub wardrobe: Vec<(String, Look)>,
     pub drafts: Vec<(Option<u64>, String)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub finished_and_deleted: Vec<i64>,
 }
 
 impl Default for Data {
@@ -281,6 +295,7 @@ impl Default for Data {
             surprise_new: false,
             wardrobe: Vec::new(),
             drafts: Vec::new(),
+            finished_and_deleted: Vec::new(),
         }
     }
 }
@@ -330,6 +345,18 @@ impl Data {
     }
 
     pub fn add_task(&mut self, note: u64, after: Option<u64>, text: &str, now: i64) -> Option<u64> {
+        self.add_line(
+            note,
+            after,
+            Line {
+                text: text.to_owned(),
+                ..Line::default()
+            },
+            now,
+        )
+    }
+
+    pub fn add_line(&mut self, note: u64, after: Option<u64>, line: Line, now: i64) -> Option<u64> {
         let id = self.id();
         let tasks = &mut self.note_mut(note)?.tasks;
         let at = after
@@ -339,7 +366,9 @@ impl Data {
             at,
             Task {
                 id,
-                text: text.to_owned(),
+                text: line.text,
+                marks: line.marks,
+                plain: line.plain,
                 made: now,
                 ..Task::default()
             },
@@ -347,16 +376,121 @@ impl Data {
         Some(id)
     }
 
-    pub fn write_task(&mut self, note: u64, task: u64, text: &str, now: i64) -> Option<u64> {
-        let mut lines = text.split('\n').map(|line| line.trim_end_matches('\r'));
-        self.task_mut(task)?.text = lines.next()?.to_owned();
+    pub fn write_task(
+        &mut self,
+        note: u64,
+        task: u64,
+        text: &str,
+        marks: &Marks,
+        now: i64,
+    ) -> Option<u64> {
+        let item = self.task_mut(task)?;
+        if item.plain {
+            item.text = text.to_owned();
+            item.marks = marks.clone();
+            return None;
+        }
+        let first = text.split('\n').next()?.trim_end_matches('\r');
+        item.text = first.to_owned();
+        item.marks = marks.cut(0..first.chars().count());
         let mut last = task;
         let mut added = None;
-        for line in lines {
-            last = self.add_task(note, Some(last), strip_bullet(line), now)?;
+        for line in lines(text, marks).into_iter().skip(1) {
+            last = self.add_line(note, Some(last), line, now)?;
             added = Some(last);
         }
         added
+    }
+
+    pub fn into_text(&mut self, note: u64, task: u64, spot: usize) -> Option<(u64, usize)> {
+        let tasks = &mut self.note_mut(note)?.tasks;
+        let at = tasks.iter().position(|t| t.id == task)?;
+        tasks[at].plain = true;
+        tasks[at].done = None;
+        let mut spot = spot;
+        let mut keep = at;
+        if let Some(before) = tasks[..at].iter().rposition(|t| !t.tidied)
+            && tasks[before].plain
+        {
+            spot += tasks[before].text.chars().count() + 1;
+            let gone = tasks.remove(at);
+            tasks[before].join(&gone);
+            keep = before;
+        }
+        let after = tasks[keep + 1..].iter().position(|t| !t.tidied);
+        if let Some(after) = after.map(|i| i + keep + 1)
+            && tasks[after].plain
+        {
+            let gone = tasks.remove(after);
+            tasks[keep].join(&gone);
+        }
+        Some((tasks[keep].id, spot))
+    }
+
+    pub fn into_tasks(
+        &mut self,
+        note: u64,
+        task: u64,
+        chosen: Range<usize>,
+        now: i64,
+    ) -> Option<(u64, usize)> {
+        let block = self.task(task)?.clone();
+        let letters: Vec<char> = block.text.chars().collect();
+        let end = chosen.end.min(letters.len());
+        let start = chosen.start.min(end);
+        let from = letters[..start]
+            .iter()
+            .rposition(|c| *c == '\n')
+            .map_or(0, |i| i + 1);
+        let to = letters[end..]
+            .iter()
+            .position(|c| *c == '\n')
+            .map_or(letters.len(), |i| i + end);
+        let part = |range: Range<usize>| Line {
+            text: letters[range.clone()].iter().collect(),
+            marks: block.marks.cut(range),
+            plain: true,
+        };
+        let middle = part(from..to);
+        let mut pieces = Vec::new();
+        if from > 0 {
+            pieces.push(part(0..from - 1));
+        }
+        let mut made = lines(&middle.text, &middle.marks);
+        if made.len() > 1 {
+            made.retain(|line| !line.text.is_empty());
+        }
+        if made.is_empty() {
+            made.push(Line::default());
+        }
+        let count = pieces.len() + made.len();
+        pieces.extend(made);
+        if to < letters.len() {
+            pieces.push(part(to + 1..letters.len()));
+        }
+        let mut last = task;
+        let mut focus = task;
+        for (i, piece) in pieces.into_iter().enumerate() {
+            if i == 0 {
+                let item = self.task_mut(task)?;
+                (item.text, item.marks, item.plain) = (piece.text, piece.marks, piece.plain);
+            } else {
+                last = self.add_line(note, Some(last), piece, now)?;
+            }
+            if i + 1 == count {
+                focus = last;
+            }
+        }
+        Some((focus, usize::MAX))
+    }
+
+    pub fn bring_back(&mut self, stamps: impl IntoIterator<Item = i64>) {
+        for stamp in stamps {
+            let list = &mut self.finished_and_deleted;
+            if let Some(i) = list.iter().rposition(|at| *at == stamp) {
+                list.remove(i);
+            }
+        }
     }
 
     pub fn clean(&mut self) {
@@ -374,6 +508,39 @@ impl Data {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Line {
+    pub text: String,
+    pub marks: Marks,
+    pub plain: bool,
+}
+
+impl Task {
+    fn join(&mut self, other: &Task) {
+        let count = self.text.chars().count();
+        self.marks = self.marks.join(count, &other.marks);
+        self.text.push('\n');
+        self.text.push_str(&other.text);
+    }
+}
+
+pub fn lines(text: &str, marks: &Marks) -> Vec<Line> {
+    let mut at = 0;
+    text.split('\n')
+        .map(|line| {
+            let words = strip_bullet(line);
+            let skipped = line[..line.trim_end().len() - words.len()].chars().count();
+            let from = at + skipped;
+            at += line.chars().count() + 1;
+            Line {
+                text: words.to_owned(),
+                marks: marks.cut(from..from + words.chars().count()),
+                plain: false,
+            }
+        })
+        .collect()
+}
+
 pub fn strip_bullet(line: &str) -> &str {
     let line = line.trim();
     ["- [ ] ", "- [x] ", "- ", "* ", "• ", "•"]
@@ -386,6 +553,7 @@ pub fn strip_bullet(line: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::marks::BOLD;
 
     fn with_note() -> (Data, u64) {
         let mut data = Data::default();
@@ -399,6 +567,11 @@ mod tests {
         assert_eq!((saved.theme.as_str(), saved.weird), ("plain", 2));
         let new = Look::default();
         assert_eq!((new.theme.as_str(), new.weird), ("dark", 0));
+        for calm in [
+            "light", "linen", "slate", "sage", "mono", "graphite", "navy",
+        ] {
+            assert_eq!(Look::of(calm).weird, 0);
+        }
         assert_eq!(Look::of("ghost").weird, 2);
     }
 
@@ -407,7 +580,9 @@ mod tests {
         let (mut data, note) = with_note();
         let first = data.add_task(note, None, "ab", 1).unwrap();
         data.add_task(note, None, "z", 1);
-        let new = data.write_task(note, first, "a\nb", 2).unwrap();
+        let new = data
+            .write_task(note, first, "a\nb", &Marks::default(), 2)
+            .unwrap();
         let texts: Vec<_> = data.notes[0]
             .tasks
             .iter()
@@ -421,13 +596,81 @@ mod tests {
     fn a_pasted_list_becomes_tasks() {
         let (mut data, note) = with_note();
         let first = data.add_task(note, None, "", 1).unwrap();
-        data.write_task(note, first, "one\r\n- two\r\n• three", 2);
+        data.write_task(note, first, "one\r\n- two\r\n• three", &Marks::default(), 2);
         let texts: Vec<_> = data.notes[0]
             .tasks
             .iter()
             .map(|t| t.text.as_str())
             .collect();
         assert_eq!(texts, ["one", "two", "three"]);
+    }
+
+    fn texts(data: &Data) -> Vec<(&str, bool)> {
+        data.notes[0]
+            .tasks
+            .iter()
+            .map(|t| (t.text.as_str(), t.plain))
+            .collect()
+    }
+
+    #[test]
+    fn styles_follow_their_words_when_a_task_splits() {
+        let (mut data, note) = with_note();
+        let first = data.add_task(note, None, "", 1).unwrap();
+        let marks = Marks::default().toggle(11, 4..11, BOLD);
+        data.write_task(note, first, "abc\n- d e  ", &marks, 2);
+        let tasks = &data.notes[0].tasks;
+        assert!(tasks[0].marks.is_empty());
+        assert_eq!(tasks[1].text, "d e");
+        assert_eq!(tasks[1].marks, Marks::default().toggle(3, 0..3, BOLD));
+    }
+
+    #[test]
+    fn enter_stays_inside_plain_text() {
+        let (mut data, note) = with_note();
+        let first = data.add_task(note, None, "x", 1).unwrap();
+        data.into_text(note, first, 0);
+        let none = Marks::default();
+        assert_eq!(data.write_task(note, first, "x\n\n- y", &none, 2), None);
+        assert_eq!(texts(&data), [("x\n\n- y", true)]);
+        assert_eq!(data.notes[0].left(), 0);
+    }
+
+    #[test]
+    fn only_the_chosen_lines_become_tasks() {
+        let (mut data, note) = with_note();
+        let first = data.add_task(note, None, "a", 1).unwrap();
+        data.into_text(note, first, 0);
+        data.write_task(note, first, "a\nbb\n- cc\nd", &Marks::default(), 2);
+        let (focus, _) = data.into_tasks(note, first, 3..6, 3).unwrap();
+        assert_eq!(
+            texts(&data),
+            [("a", true), ("bb", false), ("cc", false), ("d", true)]
+        );
+        assert_eq!(data.task(focus).unwrap().text, "cc");
+    }
+
+    #[test]
+    fn an_empty_line_becomes_an_empty_task() {
+        let (mut data, note) = with_note();
+        let first = data.add_task(note, None, "", 1).unwrap();
+        data.into_text(note, first, 0);
+        data.write_task(note, first, "a\n", &Marks::default(), 2);
+        let (focus, _) = data.into_tasks(note, first, 2..2, 3).unwrap();
+        assert_eq!(texts(&data), [("a", true), ("", false)]);
+        assert_eq!(data.task(focus).unwrap().text, "");
+    }
+
+    #[test]
+    fn text_blocks_that_touch_become_one() {
+        let (mut data, note) = with_note();
+        let ids: Vec<_> = ["one", "two", "three"]
+            .map(|text| data.add_task(note, None, text, 1).unwrap())
+            .into();
+        data.into_text(note, ids[0], 0);
+        data.into_text(note, ids[2], 0);
+        assert_eq!(data.into_text(note, ids[1], 1), Some((ids[0], 5)));
+        assert_eq!(texts(&data), [("one\ntwo\nthree", true)]);
     }
 
     #[test]

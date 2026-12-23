@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
-use eframe::egui::{Pos2, Vec2, ViewportId};
+use eframe::egui::{Id, Pos2, Rect, Vec2, ViewportId};
 
 use crate::{
-    model::{Data, Look, Note, Phase, Place, Task, strip_bullet},
+    marks::Marks,
+    model::{Data, Line, Look, Note, Phase, Place, Task, lines},
     platform,
     skin::{Dress, FONTS, Skins},
     store::{Loaded, Store},
@@ -35,6 +36,7 @@ impl Win {
 pub enum Page {
     Todo,
     Done,
+    Progress,
     DressUp,
 }
 
@@ -53,6 +55,14 @@ pub struct Spark {
     pub frame: u32,
 }
 
+#[derive(Clone)]
+pub struct Writing {
+    pub id: Id,
+    pub task: Option<u64>,
+    pub from: usize,
+    pub to: usize,
+}
+
 #[derive(Default)]
 pub struct Live {
     pub start: Place,
@@ -60,8 +70,12 @@ pub struct Live {
     pub menu: bool,
     pub sure: bool,
     pub draft: String,
+    pub draft_marks: Marks,
+    pub writing: Option<Writing>,
+    pub pen: Option<(Id, usize, u8)>,
+    pub bar: Option<Rect>,
     pub draft_note: Option<u64>,
-    pub focus: Option<(u64, bool)>,
+    pub focus: Option<(u64, usize)>,
     pub editing: Option<u64>,
     pub focus_draft: bool,
     pub ticked: HashMap<u64, f64>,
@@ -164,7 +178,7 @@ impl World {
             platform::start_with_pc(true);
         }
         for (note, text) in std::mem::take(&mut world.data.drafts) {
-            world.add_lines(note, &text);
+            world.add_lines(note, &text, &Marks::default());
         }
         Ok(world)
     }
@@ -172,7 +186,8 @@ impl World {
     pub fn keep_draft(&mut self, win: Win) {
         if let Some(live) = self.live.get_mut(&win) {
             let (note, text) = (live.draft_note, std::mem::take(&mut live.draft));
-            self.add_lines(note, &text);
+            let marks = std::mem::take(&mut live.draft_marks);
+            self.add_lines(note, &text, &marks);
         }
         if let Win::Note(id) = win
             && let Some(note) = self.data.note_mut(id)
@@ -321,11 +336,10 @@ impl World {
         [x, y]
     }
 
-    pub fn add_lines(&mut self, note: Option<u64>, text: &str) {
-        let lines: Vec<_> = text
-            .lines()
-            .map(strip_bullet)
-            .filter(|line| !line.is_empty())
+    pub fn add_lines(&mut self, note: Option<u64>, text: &str, marks: &Marks) {
+        let lines: Vec<Line> = lines(text, marks)
+            .into_iter()
+            .filter(|line| !line.text.is_empty())
             .collect();
         if lines.is_empty() {
             return;
@@ -343,7 +357,7 @@ impl World {
             id
         });
         for line in lines {
-            self.data.add_task(note, None, line, now());
+            self.data.add_line(note, None, line, now());
         }
     }
 
@@ -420,6 +434,7 @@ impl World {
             if let Some(i) = note.tasks.iter().position(|t| t.id == task) {
                 let gone = note.tasks.remove(i);
                 if !gone.text.trim().is_empty() {
+                    self.data.finished_and_deleted.extend(gone.done);
                     self.lost = Some((Lost::Task(note.id, i, gone), win, time));
                 }
                 return;
@@ -430,6 +445,8 @@ impl World {
     pub fn delete_note(&mut self, id: u64, time: f64) {
         if let Some(i) = self.data.notes.iter().position(|n| n.id == id) {
             let note = self.data.notes.remove(i);
+            let finished = note.tasks.iter().filter_map(|t| t.done);
+            self.data.finished_and_deleted.extend(finished);
             self.lost = Some((Lost::Note(i, note), Win::Board, time));
             if self.filter == Some(id) {
                 self.filter = None;
@@ -460,11 +477,14 @@ impl World {
     pub fn undo(&mut self) {
         match self.lost.take() {
             Some((Lost::Task(note, i, task), ..)) => {
+                self.data.bring_back(task.done);
                 if let Some(note) = self.data.note_mut(note) {
                     note.tasks.insert(i.min(note.tasks.len()), task);
                 }
             }
             Some((Lost::Note(i, note), ..)) => {
+                self.data
+                    .bring_back(note.tasks.iter().filter_map(|t| t.done));
                 self.data.notes.insert(i.min(self.data.notes.len()), note);
             }
             Some((Lost::Tidied(ids), ..)) => {

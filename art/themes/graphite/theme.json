@@ -1,0 +1,26 @@
+{
+  "name": "Graphite",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#262626",
+    "ink": "#e8e8e8",
+    "faint": "#a3a3a3",
+    "accent": "#b4b4b4",
+    "bar_ink": "#f0f0f0",
+    "sky": "#161616",
+    "sky_ink": "#e8e8e8",
+    "panel": "#222222",
+    "panel_ink": "#e8e8e8",
+    "strip": "#404040",
+    "line": "#484848"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

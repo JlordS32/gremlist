@@ -1,0 +1,26 @@
+{
+  "name": "Sage",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#e9eee4",
+    "ink": "#202a1f",
+    "faint": "#54614f",
+    "accent": "#4c6b4b",
+    "bar_ink": "#1b251a",
+    "sky": "#d6dfd0",
+    "sky_ink": "#202a1f",
+    "panel": "#f2f5ee",
+    "panel_ink": "#202a1f",
+    "strip": "#b5c5ac",
+    "line": "#bdcab5"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

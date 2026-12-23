@@ -1,0 +1,26 @@
+{
+  "name": "Slate",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#e8ebef",
+    "ink": "#1c232b",
+    "faint": "#535e6a",
+    "accent": "#45607c",
+    "bar_ink": "#17202a",
+    "sky": "#cfd5dd",
+    "sky_ink": "#1c232b",
+    "panel": "#f3f5f7",
+    "panel_ink": "#1c232b",
+    "strip": "#b7c1cd",
+    "line": "#b9c1cb"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

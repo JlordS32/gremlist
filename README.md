@@ -6,14 +6,18 @@
 
 Gremlist is a small Windows app written in Rust. Adding and ticking tasks is plain and quick. It starts out as an ordinary dark app, and can get as strange as you like.
 
-- **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another.
-- **The dashboard** shows every task from every note in one list, and what you finished each day.
-- **The pomodoro** is its own little window that can stay on top. Light and Dark show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
-- **Dress up** the dashboard, the pomodoro and every note separately. There are twelve looks: two ordinary ones, Light and Dark, and ten pixel-art ones. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
+- **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another. Write tasks or plain text, with bold, italic, underline and strikethrough.
+- **The dashboard** shows every task from every note in one list, what you finished each day, and a Progress page that counts it.
+- **The pomodoro** is its own little window that can stay on top. The eight ordinary looks show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
+- **Dress up** the dashboard, the pomodoro and every note separately. There are eighteen looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy) and ten pixel-art ones. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
 
 ![The ordinary dark look](docs/images/dark.png)
+
+![Six more ordinary looks](docs/images/neutral.png)
+
+![The Progress page and a note with styled text](docs/images/progress.png)
 
 Your notes stay on your PC, in one file. Gremlist never goes online.
 

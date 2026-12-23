@@ -1,0 +1,26 @@
+{
+  "name": "Navy",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#172132",
+    "ink": "#e3e9f2",
+    "faint": "#98a5ba",
+    "accent": "#89a9d2",
+    "bar_ink": "#e8eef8",
+    "sky": "#0b111c",
+    "sky_ink": "#e3e9f2",
+    "panel": "#131c2b",
+    "panel_ink": "#e3e9f2",
+    "strip": "#2b3d5c",
+    "line": "#2e3d57"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

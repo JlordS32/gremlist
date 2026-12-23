@@ -1,4 +1,4 @@
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{Local, NaiveDate};
 use eframe::egui::{self, Align2, Color32, Id, Rect, Ui, ViewportCommand, pos2, vec2};
 
 use crate::{
@@ -7,6 +7,8 @@ use crate::{
     rows::{Ink, being_edited, draft_row, task_row, undo_bar},
     skin::Dress,
     smooth,
+    stats::{self, day},
+    styling,
     timer::clock,
     widgets::{
         Button, Icon, button, drag_window, icon_at, icon_for, icon_size, label, on, one_line,
@@ -368,13 +370,6 @@ fn side_row(
     (response.clicked() && !toggled, toggled)
 }
 
-fn day(stamp: i64) -> NaiveDate {
-    DateTime::from_timestamp_millis(stamp)
-        .unwrap_or_default()
-        .with_timezone(&Local)
-        .date_naive()
-}
-
 fn day_name(date: NaiveDate, today: NaiveDate) -> String {
     match (today - date).num_days() {
         0 => "Today".into(),
@@ -405,6 +400,7 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
         for (this, text) in [
             (Page::Todo, format!("To do {left}")),
             (Page::Done, format!("Done today {done_today}")),
+            (Page::Progress, "Progress".into()),
         ] {
             let (fill, color) = if this == page {
                 (dress.palette.accent, on(dress.palette.accent))
@@ -430,14 +426,14 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
     });
     ui.add_space(6.0);
     egui::ScrollArea::vertical()
-        .id_salt(("tasks", page == Page::Done))
+        .id_salt(("tasks", page as u8))
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 8.0);
-            if page == Page::Done {
-                finished(ui, world, dress, today);
-            } else {
-                unfinished(ui, world, dress);
+            match page {
+                Page::Done => finished(ui, world, dress, today),
+                Page::Progress => stats::show(ui, world, dress),
+                _ => unfinished(ui, world, dress),
             }
             ui.add_space(40.0);
         });
@@ -445,6 +441,7 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
 
 fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let win = Win::Board;
+    styling::keys(ui, world, win);
     let time = ui.input(|i| i.time);
     let panel = dress.palette.panel;
     let ink = Ink {
@@ -468,7 +465,7 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
             let tasks: Vec<u64> = n
                 .tasks
                 .iter()
-                .filter(|t| t.done.is_none() || fresh.contains(&t.id))
+                .filter(|t| !t.plain && (t.done.is_none() || fresh.contains(&t.id)))
                 .filter(|t| !t.text.trim().is_empty() || being_edited(ui, world, win, t.id))
                 .map(|t| t.id)
                 .collect();

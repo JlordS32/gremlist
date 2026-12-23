@@ -23,7 +23,7 @@ A strip is one PNG holding equal-width frames side by side.
 
 ## Smooth looks
 
-`"smooth": true` in `theme.json` makes a look an ordinary app: rounded corners, line icons and flat colour, drawn by Gremlist itself. Light and Dark are the two built in, and each is only a `theme.json`.
+`"smooth": true` in `theme.json` makes a look an ordinary app: rounded corners, line icons and flat colour, drawn by Gremlist itself. Eight are built in (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), and each is only a `theme.json`.
 
 A smooth look needs `name`, `font`, `colors` and `words`. `cheers` may be left out. Every PNG is optional, and what is left out is drawn or skipped:
 

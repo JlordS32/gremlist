@@ -1,0 +1,26 @@
+{
+  "name": "Mono",
+  "font": "atkinson",
+  "smooth": true,
+  "colors": {
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "faint": "#555555",
+    "accent": "#000000",
+    "bar_ink": "#ffffff",
+    "sky": "#ffffff",
+    "sky_ink": "#000000",
+    "panel": "#ffffff",
+    "panel_ink": "#000000",
+    "strip": "#111111",
+    "line": "#111111"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}

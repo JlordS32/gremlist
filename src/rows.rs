@@ -1,11 +1,12 @@
 use eframe::egui::{
-    self, Color32, CursorIcon, Id, Key, Pos2, Rect, Sense, Stroke, TextEdit, Ui, pos2,
-    text::{CCursor, CCursorRange, LayoutJob, TextFormat},
+    self, Color32, CursorIcon, Id, Key, Pos2, Rect, Sense, TextEdit, Ui, pos2,
+    text::{CCursor, CCursorRange},
     vec2,
 };
 
 use crate::{
     skin::Dress,
+    styling::{Words, note_cursor, pen},
     widgets::{Icon, icon_for, icon_size, small_px},
     world::{Win, World, now},
 };
@@ -35,34 +36,39 @@ pub fn task_row(
     let first = line.max(tick.y);
     let left = ui.max_rect().left();
     let right = ui.max_rect().right();
-    let text_left = left + tick.x + 9.0;
+    let text_left = if item.plain {
+        left
+    } else {
+        left + tick.x + 9.0
+    };
 
     let mut text = item.text.clone();
     let was_empty = text.is_empty();
     let id = Id::unique(("task", win, task));
     let done = item.done.is_some();
     let color = if done { ink.faint } else { ink.text };
-    let mut layout = |ui: &Ui, buffer: &dyn egui::TextBuffer, wide: f32| {
-        let format = TextFormat {
-            font_id: font.clone(),
-            color,
-            strikethrough: if done {
-                Stroke::new(if dress.smooth { 1.0 } else { 2.0 }, ink.faint)
-            } else {
-                Stroke::NONE
-            },
-            ..TextFormat::default()
-        };
-        let mut job = LayoutJob::single_section(buffer.as_str().to_owned(), format);
-        job.wrap.max_width = wide;
-        ui.fonts_mut(|f| f.layout_job(job))
-    };
     let text_right = right - icon_size(ui, dress);
     let area = Rect::from_min_max(
         pos2(text_left, row_top + (first - line) / 2.0),
         pos2(text_right, f32::INFINITY),
     );
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let words = Words {
+        dress,
+        color,
+        struck: done,
+        wide: text_right - text_left,
+    };
+    let held = pen(world, win, id);
+    let mut layout = |ui: &Ui, buffer: &dyn egui::TextBuffer, _: f32| {
+        let new = buffer.as_str();
+        let marks = if new == item.text {
+            item.marks.clone()
+        } else {
+            item.marks.after_edit(&item.text, new, None, held)
+        };
+        words.lay_out(ui, new, &marks)
+    };
     let output = TextEdit::multiline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)
@@ -71,6 +77,19 @@ pub fn task_row(
         .desired_width(text_right - text_left)
         .layouter(&mut layout)
         .show(&mut inside);
+    let cursor = output.cursor_range.map(|range| range.primary.index.0);
+    let marks = if text == item.text {
+        item.marks.clone()
+    } else {
+        item.marks.after_edit(&item.text, &text, cursor, held)
+    };
+    words.thicken(
+        &inside,
+        &text,
+        &marks,
+        output.galley_pos,
+        output.text_clip_rect,
+    );
     let text_rect = inside.min_rect();
     let row = Rect::from_min_max(
         pos2(left, row_top),
@@ -78,18 +97,17 @@ pub fn task_row(
     );
     ui.allocate_rect(row, Sense::hover());
 
-    if let Some((_, at_end)) = world.live(win).focus.take_if(|(wanted, _)| *wanted == task) {
-        let spot = if at_end { text.chars().count() } else { 0 };
+    if let Some((_, spot)) = world.live(win).focus.take_if(|(wanted, _)| *wanted == task) {
+        let spot = spot.min(text.chars().count());
         write_at(ui, id, spot);
         ui.scroll_to_rect(row, None);
     }
 
     let focused = ui.memory(|m| m.has_focus(id));
     if text != item.text
-        && let Some(new) = world.data.write_task(note, task, &text, now())
+        && let Some(new) = world.data.write_task(note, task, &text, &marks, now())
     {
-        let cursor = output.cursor_range.map_or(0, |range| range.primary.index.0);
-        let typed = text.chars().take(cursor).collect::<String>();
+        let typed = text.chars().take(cursor.unwrap_or(0)).collect::<String>();
         let after_break = typed
             .rsplit('\n')
             .next()
@@ -97,9 +115,12 @@ pub fn task_row(
         write_at(ui, Id::unique(("task", win, new)), after_break);
         ui.ctx().request_repaint();
     }
+    if focused {
+        note_cursor(world, win, id, Some(task), output.cursor_range);
+    }
     if focused && was_empty && ui.input(|i| i.key_pressed(Key::Backspace)) {
         if let Some(before) = neighbour(world, note, task) {
-            world.live(win).focus = Some((before, true));
+            world.live(win).focus = Some((before, usize::MAX));
         }
         world.delete_task(win, task, time);
         return Some(row);
@@ -108,6 +129,16 @@ pub fn task_row(
         world.live(win).editing = Some(task);
     } else if world.live(win).editing.take_if(|t| *t == task).is_some() && text.is_empty() {
         world.delete_task(win, task, time);
+        return Some(row);
+    }
+
+    if item.plain {
+        if ui.rect_contains_pointer(row) && !text.is_empty() {
+            let spot = pos2(right - icon_size(ui, dress) / 2.0, row_top + first / 2.0);
+            if icon_for(ui, dress, task, Icon::Bin, spot, ink.text, "Delete").clicked() {
+                world.delete_task(win, task, time);
+            }
+        }
         return Some(row);
     }
 
@@ -254,9 +285,14 @@ pub fn draft_row(
         ui.cursor().top(),
     );
     let mut draft = std::mem::take(&mut world.live(win).draft);
+    let mut marks = std::mem::take(&mut world.live(win).draft_marks);
     let meant_for = std::mem::replace(&mut world.live(win).draft_note, note);
     if meant_for != note && !draft.trim().is_empty() {
-        world.add_lines(meant_for, &std::mem::take(&mut draft));
+        world.add_lines(
+            meant_for,
+            &std::mem::take(&mut draft),
+            &std::mem::take(&mut marks),
+        );
     }
     let id = Id::unique(("draft", win));
     let area = Rect::from_min_max(
@@ -267,17 +303,48 @@ pub fn draft_row(
     let hint = egui::RichText::new(&dress.spec.words.task)
         .font(font.clone())
         .color(ink.faint);
-    let response = inside.add(
-        TextEdit::multiline(&mut draft)
-            .id(id)
-            .font(font)
-            .text_color(ink.text)
-            .hint_text(hint)
-            .frame(egui::Frame::NONE)
-            .margin(egui::Margin::ZERO)
-            .desired_rows(1)
-            .desired_width(area.width()),
+    let words = Words {
+        dress,
+        color: ink.text,
+        struck: false,
+        wide: area.width(),
+    };
+    let before = draft.clone();
+    let held = pen(world, win, id);
+    let mut layout = |ui: &Ui, buffer: &dyn egui::TextBuffer, _: f32| {
+        let new = buffer.as_str();
+        let marks = if new == before {
+            marks.clone()
+        } else {
+            marks.after_edit(&before, new, None, held)
+        };
+        words.lay_out(ui, new, &marks)
+    };
+    let output = TextEdit::multiline(&mut draft)
+        .id(id)
+        .font(font)
+        .hint_text(hint)
+        .frame(egui::Frame::NONE)
+        .margin(egui::Margin::ZERO)
+        .desired_rows(1)
+        .desired_width(area.width())
+        .layouter(&mut layout)
+        .show(&mut inside);
+    let response = &output.response.response;
+    if draft != before {
+        let cursor = output.cursor_range.map(|range| range.primary.index.0);
+        marks = marks.after_edit(&before, &draft, cursor, held);
+    }
+    words.thicken(
+        &inside,
+        &draft,
+        &marks,
+        output.galley_pos,
+        output.text_clip_rect,
     );
+    if response.has_focus() {
+        note_cursor(world, win, id, None, output.cursor_range);
+    }
     let row = Rect::from_min_max(
         pos2(left, top),
         pos2(right, inside.min_rect().bottom().max(top + first)),
@@ -295,7 +362,11 @@ pub fn draft_row(
         } else {
             draft.split_off(draft.rfind('\n').map_or(0, |i| i + 1))
         };
-        world.add_lines(note, &std::mem::replace(&mut draft, rest));
+        let whole = std::mem::replace(&mut draft, rest);
+        let (all, kept) = (whole.chars().count(), draft.chars().count());
+        let kept_marks = marks.cut(all..all + kept);
+        world.add_lines(note, &whole, &marks);
+        marks = kept_marks;
         if !leaving {
             write_at(ui, id, draft.chars().count());
         }
@@ -312,9 +383,10 @@ pub fn draft_row(
             .note(note.unwrap_or_default())
             .and_then(|n| n.tasks.iter().rev().find(|t| !t.tidied))
             .map(|t| t.id);
-        world.live(win).focus = last.map(|id| (id, true));
+        world.live(win).focus = last.map(|id| (id, usize::MAX));
     }
     world.live(win).draft = draft;
+    world.live(win).draft_marks = marks;
 }
 
 pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect) {

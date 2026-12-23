@@ -251,11 +251,15 @@ impl Theme {
     }
 }
 
-fn rank(id: &str) -> u8 {
-    ["light", "dark", "plain"]
+const FIRST: [&str; 9] = [
+    "light", "dark", "linen", "slate", "sage", "mono", "graphite", "navy", "plain",
+];
+
+fn rank(id: &str) -> usize {
+    FIRST
         .iter()
         .position(|first| *first == id)
-        .map_or(3, |at| at as u8)
+        .unwrap_or(FIRST.len())
 }
 
 pub fn load_all(extra: &Path) -> Vec<Theme> {
@@ -318,12 +322,12 @@ mod tests {
     #[test]
     fn smooth_looks_come_first_and_need_no_pictures() {
         let themes = load_all(Path::new("/nowhere"));
-        let first: Vec<_> = themes.iter().take(3).map(|t| t.id.as_str()).collect();
-        assert_eq!(first, ["light", "dark", "plain"]);
-        for theme in &themes[..2] {
+        let first: Vec<_> = themes.iter().take(9).map(|t| t.id.as_str()).collect();
+        assert_eq!(first, FIRST);
+        for theme in &themes[..8] {
             assert!(theme.spec.smooth && theme.art.is_empty());
         }
-        assert!(themes[2..].iter().all(|t| !t.spec.smooth));
+        assert!(themes[8..].iter().all(|t| !t.spec.smooth));
     }
 
     #[test]

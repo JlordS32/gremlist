@@ -64,6 +64,8 @@ pub const FONTS: [(&str, &str, f32, &[u8]); 8] = [
     ),
 ];
 
+const BOLD_FONT: &str = "atkinson-bold";
+
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     let spare = fonts.families[&FontFamily::Proportional].clone();
@@ -75,6 +77,16 @@ pub fn install_fonts(ctx: &egui::Context) {
         order.extend(spare.clone());
         fonts.families.insert(FontFamily::Name(id.into()), order);
     }
+    let mut order = vec![BOLD_FONT.to_owned()];
+    order.extend(spare);
+    fonts
+        .families
+        .insert(FontFamily::Name(BOLD_FONT.into()), order);
+    let bold = include_bytes!("../assets/fonts/atkinsonhyperlegible-bold.ttf");
+    fonts.font_data.insert(
+        BOLD_FONT.into(),
+        Arc::new(egui::FontData::from_static(bold)),
+    );
     ctx.set_fonts(fonts);
 }
 
@@ -178,6 +190,13 @@ impl Dress {
             (self.font_size * self.look.text * scale).round(),
             self.font.clone(),
         )
+    }
+
+    pub fn bold_font(&self, scale: f32) -> Option<FontId> {
+        (self.font == FontFamily::Name("atkinson".into())).then(|| FontId {
+            family: FontFamily::Name(BOLD_FONT.into()),
+            ..self.font(scale)
+        })
     }
 
     pub fn digits(&self) -> FontId {

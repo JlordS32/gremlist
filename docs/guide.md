@@ -17,6 +17,22 @@ Each note is its own window. Drag it by the top bar, or by its creature if it ha
 | Click the creature | Cheer it up |
 | Press X | Put the note away. It stays in the dashboard |
 
+Clicking into a note shows a small bar at the bottom. Select words and press a button, or press it first and then type.
+
+| Button | Keys | What it does |
+| --- | --- | --- |
+| B | Ctrl+B | Bold |
+| I | Ctrl+I | Italic |
+| U | Ctrl+U | Underline |
+| S | Ctrl+T | Strikethrough |
+| Tick box | Ctrl+Shift+L | Turns the task into plain text, or the chosen lines of plain text into tasks |
+
+The first four keys also work on tasks in the dashboard. An unfinished new task loses its styles only if Gremlist is stopped by force.
+
+### Plain writing
+
+Press Or just write in an empty note, or use the tick box button, to write without tick boxes. Enter starts a new line and pasted text stays as it is. A note can hold both text and tasks. Plain text stays on its note: it is not listed or counted in the dashboard.
+
 The three dots open the note's menu: stay on top, dress up, pomodoro, all my tasks, clear finished, and delete.
 
 A task you typed without pressing Enter is kept too, when you put the note away or quit.
@@ -30,6 +46,8 @@ Everything lists the open tasks from all notes. Click a note on the left to see 
 A task typed while Everything is chosen goes to a note called Inbox, which is made the first time.
 
 Done lists finished tasks by day, with the note they came from and how many pomodoros they took.
+
+Progress counts finished tasks: today, this week from Monday, all time, and how many days in a row you finished something. Below are a bar for each of the last 14 days and how much of each note is finished. Point at a day to see its number. Choose a note on the left to count only that note. Deleting a finished task keeps it in the count for Everything.
 
 Closing the dashboard leaves your notes and the pomodoro on the desktop. To bring the dashboard back, open Gremlist again or choose All my tasks in any note. Gremlist stops when nothing is left open, or when you press Quit. If a pomodoro is running it stays awake, and the pomodoro comes back when the round ends.
 
@@ -47,9 +65,9 @@ If Gremlist is closed when a round ends, that round does not count.
 
 Pick what to dress along the top: the dashboard, the pomodoro, new notes, or one note.
 
-- **Looks** change everything at once. Light and Dark are ordinary ones, with no creatures, floating bits, sparks or movement. Dark is what Gremlist starts with.
+- **Looks** change everything at once. Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy are ordinary ones, with no creatures, floating bits, sparks or movement. Dark is what Gremlist starts with.
 - **Mix and match** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
-- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and Light and Dark start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
+- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
 - **Wardrobe** keeps looks you like under a name.
 
 Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.

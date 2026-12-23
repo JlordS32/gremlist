@@ -1,0 +1,26 @@
+{
+  "name": "Linen",
+  "font": "patrick",
+  "smooth": true,
+  "colors": {
+    "paper": "#f5efe2",
+    "ink": "#33291e",
+    "faint": "#6d604d",
+    "accent": "#855f3b",
+    "bar_ink": "#33291e",
+    "sky": "#e7ddca",
+    "sky_ink": "#33291e",
+    "panel": "#fbf7ee",
+    "panel_ink": "#33291e",
+    "strip": "#d9cab0",
+    "line": "#cdbfa5"
+  },
+  "words": {
+    "title": "Title",
+    "task": "Add a task",
+    "empty": "Nothing to do",
+    "done": "All done",
+    "focus": "Focus",
+    "rest": "Break"
+  }
+}
