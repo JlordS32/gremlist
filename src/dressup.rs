@@ -13,83 +13,103 @@ use crate::{
 pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let ink = dress.palette.panel_ink;
     let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
+    let target = world.target;
+    let Some(mut look) = world.target_look(target).cloned() else {
+        world.target = Target::Board;
+        return;
+    };
+    let before = look.clone();
+    if world.tuning {
+        ui.horizontal(|ui| {
+            if chip(ui, dress, Some(Icon::Back), "Back", soft) {
+                world.tuning = false;
+            }
+            let name = format!("Fine-tune: {}", target_name(world, target));
+            label(ui, dress, &name, 1.2, ink);
+        });
+        ui.add_space(4.0);
+        beside(ui, world, dress, target, &mut look);
+        ui.add_space(8.0);
+    }
     egui::ScrollArea::vertical()
-        .id_salt(("looks", world.looks_opened))
+        .id_salt(("looks", world.looks_opened, world.tuning))
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.set_width(ui.available_width() - 10.0);
-            label(ui, dress, "Looks", 1.4, ink);
-            label(ui, dress, "What do you want to change?", 0.95, ink);
-            who(ui, world, dress);
-            let target = world.target;
-            let Some(mut look) = world.target_look(target).cloned() else {
-                world.target = Target::Board;
-                return;
-            };
-            let before = look.clone();
-            ui.add_space(8.0);
-            let mut choices = |ui: &mut Ui, world: &mut World| {
-                if chip(
-                    ui,
-                    dress,
-                    Some(Icon::Dice),
-                    "Surprise me",
-                    dress.palette.accent,
-                ) {
-                    look = world.surprise();
-                }
-                if chip(ui, dress, Some(Icon::Note), "Use on everything", soft) {
-                    world.dress_everything(&look, ui.input(|i| i.time));
-                }
-                if look != Look::of(&look.theme)
-                    && chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft)
-                {
-                    look = Look::of(&look.theme);
-                }
-                if target == Target::NewNotes {
-                    ui.checkbox(&mut world.data.surprise_new, "Surprise me every time");
-                }
-            };
-            if ui.available_width() < 280.0 + 13.0 * dress.font(1.0).size {
-                preview(ui, world, target, &before);
-                ui.horizontal_wrapped(|ui| choices(ui, world));
-            } else {
-                ui.horizontal_top(|ui| {
-                    preview(ui, world, target, &before);
-                    ui.vertical(|ui| choices(ui, world));
-                });
-            }
-            ui.add_space(8.0);
-            ui.horizontal_wrapped(|ui| {
-                for (name, tuning) in [("Pick a look", false), ("Fine-tune it", true)] {
-                    let fill = if world.tuning == tuning {
-                        dress.palette.accent
-                    } else {
-                        soft
-                    };
-                    if chip(ui, dress, None, name, fill) {
-                        world.tuning = tuning;
-                    }
-                }
-            });
             if world.tuning {
-                mixing(ui, world, dress, &mut look, target);
                 let mixed = [&look.critter, &look.tick, &look.drift, &look.scene]
                     .iter()
                     .any(|part| part.is_some());
                 let pixels = mixed || !world.skins.theme(&look.theme).spec.smooth;
                 sliders(ui, dress, &mut look, pixels);
+                mixing(ui, world, dress, &mut look, target);
             } else {
+                label(ui, dress, "Looks", 1.4, ink);
+                label(ui, dress, "What do you want to change?", 0.95, ink);
+                who(ui, world, dress);
+                ui.add_space(8.0);
+                beside(ui, world, dress, target, &mut look);
+                ui.add_space(8.0);
                 gallery(ui, world, dress, &mut look);
                 wardrobe(ui, world, dress, &mut look);
             }
             ui.add_space(44.0);
-            if look != before
-                && let Some(slot) = world.target_look(target)
-            {
-                *slot = look;
-            }
         });
+    if look != before
+        && let Some(slot) = world.target_look(target)
+    {
+        *slot = look;
+    }
+}
+
+fn beside(ui: &mut Ui, world: &mut World, dress: &Dress, target: Target, look: &mut Look) {
+    let shown = look.clone();
+    if ui.available_width() < 280.0 + 13.0 * dress.font(1.0).size {
+        preview(ui, world, target, &shown);
+        ui.horizontal_wrapped(|ui| choices(ui, world, dress, target, look));
+    } else {
+        ui.horizontal_top(|ui| {
+            preview(ui, world, target, &shown);
+            ui.vertical(|ui| choices(ui, world, dress, target, look));
+        });
+    }
+}
+
+fn choices(ui: &mut Ui, world: &mut World, dress: &Dress, target: Target, look: &mut Look) {
+    let ink = dress.palette.panel_ink;
+    let soft = dress.palette.panel.lerp_to_gamma(ink, 0.12);
+    if world.tuning {
+        if tuned(look) && chip(ui, dress, Some(Icon::Back), "Undo fine-tuning", soft) {
+            *look = Look::of(&look.theme);
+        }
+        return;
+    }
+    let accent = dress.palette.accent;
+    if chip(ui, dress, Some(Icon::Dice), "Surprise me", accent) {
+        *look = world.surprise();
+    }
+    if chip(ui, dress, Some(Icon::Brush), "Fine-tune it", soft) {
+        world.tuning = true;
+    }
+    if chip(ui, dress, Some(Icon::Note), "Use on everything", soft) {
+        world.dress_everything(look, ui.input(|i| i.time));
+    }
+    if target == Target::NewNotes {
+        ui.checkbox(&mut world.data.surprise_new, "Surprise me every time");
+    }
+}
+
+fn tuned(look: &Look) -> bool {
+    let mut plain = look.clone();
+    for part in [
+        &mut plain.critter,
+        &mut plain.tick,
+        &mut plain.drift,
+        &mut plain.scene,
+    ] {
+        part.take_if(|id| *id == look.theme);
+    }
+    plain != Look::of(&look.theme)
 }
 
 fn chip(ui: &mut Ui, dress: &Dress, icon: Option<Icon>, text: &str, fill: Color32) -> bool {
@@ -117,18 +137,7 @@ fn who(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .palette
         .panel
         .lerp_to_gamma(dress.palette.panel_ink, 0.12);
-    let mut targets = vec![
-        (Target::Board, "Dashboard".to_owned()),
-        (Target::Pomodoro, "Pomodoro timer".to_owned()),
-        (Target::Today, "Today note".to_owned()),
-        (Target::NewNotes, "Every new note".to_owned()),
-    ];
-    targets.extend(world.data.notes.iter().map(|n| {
-        let name = n.name();
-        let short: String = name.chars().take(18).collect();
-        let cut = if short.len() < name.len() { "..." } else { "" };
-        (Target::Note(n.id), format!("{short}{cut}"))
-    }));
+    let targets = targets(world);
     ui.horizontal_wrapped(|ui| {
         for (target, name) in targets {
             let fill = if world.target == target {
@@ -141,6 +150,29 @@ fn who(ui: &mut Ui, world: &mut World, dress: &Dress) {
             }
         }
     });
+}
+
+fn targets(world: &World) -> Vec<(Target, String)> {
+    let mut targets = vec![
+        (Target::Board, "Dashboard".to_owned()),
+        (Target::Pomodoro, "Pomodoro timer".to_owned()),
+        (Target::Today, "Today note".to_owned()),
+        (Target::NewNotes, "Every new note".to_owned()),
+    ];
+    targets.extend(world.data.notes.iter().map(|n| {
+        let name = n.name();
+        let short: String = name.chars().take(18).collect();
+        let cut = if short.len() < name.len() { "..." } else { "" };
+        (Target::Note(n.id), format!("{short}{cut}"))
+    }));
+    targets
+}
+
+fn target_name(world: &World, target: Target) -> String {
+    targets(world)
+        .into_iter()
+        .find(|(this, _)| *this == target)
+        .map_or(String::new(), |(_, name)| name)
 }
 
 fn preview(ui: &mut Ui, world: &mut World, target: Target, look: &Look) {
@@ -455,7 +487,14 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
     pick(ui, dress, "Creature", &creatures, &theme, &mut look.critter);
     pick(ui, dress, "Tick boxes", &themes, &theme, &mut look.tick);
     let bits = offering(world, &themes, Part::Drift, &theme, &mut look.drift);
-    pick(ui, dress, "Floating bits", &bits, &theme, &mut look.drift);
+    pick(
+        ui,
+        dress,
+        "Things floating by",
+        &bits,
+        &theme,
+        &mut look.drift,
+    );
     if target == Target::Board {
         pick(ui, dress, "Scenery", &themes, &theme, &mut look.scene);
     }
@@ -570,7 +609,7 @@ fn pick(
 fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
-    label(ui, dress, "Colour, size and movement", 1.1, ink);
+    label(ui, dress, "Size, movement and colour", 1.1, ink);
     ui.spacing_mut().slider_width = 200.0;
     egui::Grid::new("sliders")
         .num_columns(2)
@@ -586,14 +625,21 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
             };
             row(
                 ui,
-                "Weirdness",
+                "Text size",
+                egui::Slider::new(&mut look.text, 0.7..=1.8)
+                    .step_by(0.1)
+                    .custom_formatter(share),
+            );
+            row(
+                ui,
+                "Movement",
                 egui::Slider::new(&mut look.weird, 0..=3).custom_formatter(|v, _| {
                     ["Still", "Calm", "Lively", "Unhinged"][v.clamp(0.0, 3.0) as usize].into()
                 }),
             );
             row(
                 ui,
-                "Colour shift",
+                "Change colours",
                 egui::Slider::new(&mut look.hue, 0..=350).step_by(10.0),
             );
             row(
@@ -608,13 +654,6 @@ fn sliders(ui: &mut Ui, dress: &Dress, look: &mut Look, pixels: bool) {
                 "Brightness",
                 egui::Slider::new(&mut look.light, -0.6..=0.6)
                     .step_by(0.05)
-                    .custom_formatter(share),
-            );
-            row(
-                ui,
-                "Text size",
-                egui::Slider::new(&mut look.text, 0.7..=1.8)
-                    .step_by(0.1)
                     .custom_formatter(share),
             );
             row(

@@ -174,11 +174,9 @@ fn pick(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, ink: &Ink, toda
             && !picking
             && pill(ui, dress, ink, None, "Move the rest to tomorrow", false)
         {
-            for (_, task) in &movable {
-                if let Some(item) = world.data.task_mut(*task) {
-                    item.today = Some(today + 1);
-                }
-            }
+            let time = ui.input(|i| i.time);
+            let tasks: Vec<_> = movable.iter().map(|(_, task)| *task).collect();
+            world.plan_for(win, &tasks, today + 1, time);
         }
     });
     if !picking {

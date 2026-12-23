@@ -144,7 +144,7 @@ pub fn bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, sheet: &Paper) -
         let live = world.live(win);
         live.menu = !menu;
         live.sure = false;
-        live.details = None;
+        live.look_into(None);
     }
     if world.place(win).is_some_and(|place| place.on_top)
         && icon_at(ui, dress, Icon::Pin, at(2.0), ink, "Stop staying on top").clicked()

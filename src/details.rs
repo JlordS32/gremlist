@@ -22,7 +22,7 @@ pub fn length(spent: i64) -> Option<String> {
 pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, ink: &Ink) {
     let time = ui.input(|i| i.time);
     let Some(mut item) = world.data.task(task).filter(|t| t.open()).cloned() else {
-        world.live(win).details = None;
+        world.live(win).look_into(None);
         return;
     };
     let before = item.clone();
@@ -37,7 +37,7 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
             ui.set_width(ui.available_width() - 10.0);
             ui.horizontal_wrapped(|ui| {
                 leave = pill(ui, dress, ink, Some(Icon::Back), "Back", false);
-                if pill(ui, dress, ink, Some(Icon::Play), "Use the timer", false) {
+                if pill(ui, dress, ink, Some(Icon::Play), "Start the timer", false) {
                     world.focus_on(task);
                 }
             });
@@ -55,18 +55,20 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
                     ("Next week", Some(monday)),
                     ("No date", None),
                 ] {
-                    let lit = item.due.map(|due| due.day) == day;
+                    let planned = item.today.filter(|day| *day >= today);
+                    let lit = item.due.map(|due| due.day).or(planned) == day;
                     if pill(ui, dress, ink, None, name, lit) {
+                        item.today = None;
                         item.set_due(day.map(|day| Due { day, minute }), stamp);
                     }
                 }
             });
-            if item.due.is_none_or(|due| due.day > today) {
+            if item.due.is_some_and(|due| due.day > today) {
                 let picked = item.today == Some(today);
                 let words = if picked {
-                    "Remove from the Today page"
+                    "Planned for today"
                 } else {
-                    "Add to the Today page"
+                    "Work on it today"
                 };
                 if pill(ui, dress, ink, Some(Icon::Sun), words, picked) {
                     item.today = (!picked).then_some(today);
@@ -141,10 +143,7 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
         world.delete_task(win, task, time);
     }
     if leave || delete {
-        let live = world.live(win);
-        live.details = None;
-        live.typed.clear();
-        live.misheard = false;
+        world.live(win).look_into(None);
     }
 }
 

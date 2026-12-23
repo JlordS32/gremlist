@@ -201,7 +201,7 @@ fn waiting(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, today: i32)
             .on_hover_text("Open this task");
         if open.clicked() {
             world.go(crate::world::Page::Todo, None);
-            world.live(crate::world::Win::Board).details = Some(task);
+            world.live(crate::world::Win::Board).look_into(Some(task));
         }
     }
 }

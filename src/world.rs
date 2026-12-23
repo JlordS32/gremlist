@@ -108,11 +108,20 @@ pub struct Live {
     pub gentle: bool,
 }
 
+impl Live {
+    pub fn look_into(&mut self, task: Option<u64>) {
+        self.details = task;
+        self.typed.clear();
+        (self.misheard, self.sure) = (false, false);
+    }
+}
+
 pub enum Lost {
     Task(u64, usize, Task),
     Note(usize, Note),
     Tidied(Vec<u64>),
     Looks(Vec<(Target, Look)>),
+    Plans(Vec<(u64, Option<i32>)>),
 }
 
 pub struct World {
@@ -386,7 +395,8 @@ impl World {
         self.filter = filter;
         self.search.clear();
         let live = self.live(Win::Board);
-        (live.details, live.sure) = (None, false);
+        live.look_into(None);
+        self.tuning = false;
         self.looks_opened += u64::from(page == Page::Looks);
     }
 
@@ -666,8 +676,25 @@ impl World {
                     }
                 }
             }
+            Some((Lost::Plans(plans), ..)) => {
+                for (task, day) in plans {
+                    if let Some(task) = self.data.task_mut(task) {
+                        task.today = day;
+                    }
+                }
+            }
             None => {}
         }
+    }
+
+    pub fn plan_for(&mut self, win: Win, tasks: &[u64], day: i32, time: f64) {
+        let mut old = Vec::new();
+        for id in tasks {
+            if let Some(task) = self.data.task_mut(*id) {
+                old.push((*id, task.today.replace(day)));
+            }
+        }
+        self.lost = Some((Lost::Plans(old), win, time));
     }
 
     pub fn dress_everything(&mut self, look: &Look, time: f64) {
@@ -688,7 +715,15 @@ impl World {
     }
 
     pub fn focus_on(&mut self, task: u64) {
-        self.data.pomodoro.task = Some(task);
+        let pomo = &mut self.data.pomodoro;
+        pomo.task = Some(task);
+        if pomo.phase != Phase::Focus {
+            pomo.phase = Phase::Focus;
+            pomo.restart();
+        }
+        if pomo.ends.is_none() {
+            pomo.toggle(now());
+        }
         self.open(Win::Pomodoro);
     }
 
@@ -769,7 +804,7 @@ impl World {
             live.gentle = !live.shown;
             live.shake_soon = true;
             live.menu = false;
-            live.details = None;
+            live.look_into(None);
             live.cheer = Some((time + 6.0, "Oi!".into()));
         }
         if !rang.is_empty() && self.data.settings.sound {

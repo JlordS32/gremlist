@@ -58,7 +58,7 @@ End a new task with words like these and Gremlist takes them out of the text and
 
 This also works when you change the words of a task you already have. Only the end of the task is read, so "friday drinks with Sam" stays as it is. Lone "sat" and "sun" are left alone too: write "on sun" or "saturday".
 
-Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. Add to the Today page plans it for today without changing its date or setting a reminder. Ticking the task does not need its steps to be ticked.
+Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. For a task with a later date, Work on it today puts it on the Today page and keeps its date. Ticking the task does not need its steps to be ticked.
 
 ### Reminders
 
@@ -83,7 +83,7 @@ Press Ctrl+Alt+N in any program. Type the task, press Enter, and carry on. It go
 The Today note shows the tasks you picked for today and everything due or late. It is a page in the dashboard and also a note you can put on the desktop, from that page or from a note's menu.
 
 - **Choose from my tasks** lists the rest. Click one to add it.
-- **Move the rest to tomorrow** moves what you picked and did not finish.
+- **Move the rest to tomorrow** moves what you picked and did not finish. Those tasks stand under Tomorrow until then.
 - The next day, unfinished ones ask: Today, Tomorrow or Let go.
 - A task typed here goes to Inbox and into today, unless you type another date.
 - The bottom line counts what you finished today and how many days in a row.
@@ -97,7 +97,7 @@ The dashboard is one window that shows the tasks from all your notes. The menu o
 | Menu | What it shows |
 | --- | --- |
 | New note | Opens a new sticky note on the desktop |
-| Search (Ctrl+F) | Tasks, steps and note names that hold the word. Search for `!` to see what matters |
+| Search (Ctrl+F) | Tasks, steps, plain text and note names that hold the word, with finished tasks at the end. Search for `!` to see what matters |
 | All tasks | Open tasks from every note, sorted by note or by date |
 | Today | The same list as the Today note |
 | Your notes | One note's tasks. Point at a name to show the note on the desktop or hide it |
@@ -143,7 +143,7 @@ Open Settings, tick "Show my tasks on my phone" and scan the code with the phone
 
 Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound.
 
-To count pomodoros for a task, point at the task and press play, or choose Use the timer in its details.
+To count pomodoros for a task, point at the task and press play, or choose Start the timer in its details. The pomodoro starts at once.
 
 The focus time of that task adds up and shows under it, also for rounds you did not finish. Pausing stops the count.
 
@@ -153,24 +153,24 @@ If Gremlist is closed when a round ends, that round does not count.
 
 First choose what to change: the dashboard, the pomodoro timer, the Today note, every new note, or one note. Use on everything gives them all the same look.
 
-**Pick a look** has these:
+The page has these:
 
 - **Looks** change everything at once. Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy are ordinary ones, with no creatures, floating bits, sparks or movement. Dark is what Gremlist starts with.
 - **Prizes** are four looks you win by finishing tasks: Bog Witch at 10, Space Cow at 25, Mimic at 50 and Elder Duck at 100. Each brings its creature, scenery and pomodoro prop. Won looks stay won.
 - **Your saved looks** keeps looks you like under a name.
 
-**Fine-tune it** has these:
+**Fine-tune it** opens its own page, with the example always in view:
 
-- **Mix parts from other looks** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
-- **Colour, size and movement** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
+- **Size, movement and colour** has text size, movement, colours, see-through, text colour and pixel size. Movement set to Still stops all movement, and the ordinary looks start that way. Pixel size only shows when the look has something made of pixels. Unhinged adds creatures from other looks.
+- **Mix parts from other looks** takes the creature, tick boxes, things floating by, scenery or lettering from another look.
 
-Undo fine-tuning takes the look back to how it came.
+Undo fine-tuning shows once you changed something, and takes the look back to how it came.
 
 Text is darkened or lightened when a colour change would make it hard to read. Two settings are up to you: your own text colour, and see-through, which lets the desktop show behind the writing.
 
 ## Undo
 
-Deleting a task or a note, hiding finished tasks, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
+Deleting a task or a note, hiding finished tasks, Move the rest to tomorrow, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
 
 ## Where things are kept
 

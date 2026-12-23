@@ -369,6 +369,10 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
         Some(_) => clock(pomo.left_at(now())),
         None => "Pomodoro timer".into(),
     };
+    if pomo.ends.is_some() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(500));
+    }
     let tip = "Opens the timer on your desktop";
     if choice(ui, Icon::Clock, &text, soft, ink, tip) {
         world.open(Win::Pomodoro);
@@ -457,7 +461,7 @@ fn search(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink) {
         if !matches!(world.page, Page::Todo | Page::Done) || world.filter.is_some() {
             world.go(Page::Todo, None);
         }
-        world.live(Win::Board).details = None;
+        world.live(Win::Board).look_into(None);
         world.search = typed;
     }
     if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -494,7 +498,7 @@ fn tasks(ui: &mut Ui, world: &mut World, dress: &Dress, page: Page) {
     };
     let escape = |i: &mut egui::InputState| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape);
     if world.live(Win::Board).details.is_some() && ui.input_mut(escape) {
-        world.live(Win::Board).details = None;
+        world.live(Win::Board).look_into(None);
     }
     if matches!(page, Page::Todo | Page::Today)
         && let Some(task) = world.live(Win::Board).details
@@ -600,6 +604,8 @@ fn header(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, page: Page) 
                         world.delete_note(id, ui.input(|i| i.time));
                     }
                     world.live(Win::Board).sure = !sure;
+                } else if ui.input(|i| i.pointer.any_click()) {
+                    world.live(Win::Board).sure = false;
                 }
             } else if page == Page::Todo && !searching {
                 ui.add_space(10.0);
@@ -624,6 +630,9 @@ fn on_desktop(ui: &mut Ui, world: &mut World, dress: &Dress, ink: &Ink, win: Win
     };
     if pill(ui, dress, ink, Some(icon), words, false) {
         world.toggle(win);
+    }
+    if open && pill(ui, dress, ink, Some(Icon::Note), "Bring to front", false) {
+        world.open(win);
     }
 }
 
@@ -678,9 +687,9 @@ fn by_date(world: &World, groups: Vec<Group>, today: i32) -> Vec<Group> {
         let Some(item) = world.data.task(task) else {
             continue;
         };
-        let planned = item.today == Some(today) && item.due.is_none_or(|due| due.day > today);
-        let pile = match item.due.map(|due| due.day - today) {
-            _ if planned => 1,
+        let planned = item.today.filter(|day| *day >= today);
+        let day = item.due.map(|due| due.day).into_iter().chain(planned).min();
+        let pile = match day.map(|day| day - today) {
             Some(..0) => 0,
             Some(0) => 1,
             Some(1) => 2,
@@ -766,7 +775,13 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
         let note = world.filter.or(inbox.map(|n| n.id));
         add_box(ui, world, dress, &ink, note);
     }
-    if groups.iter().all(|group| group.tasks.is_empty()) {
+    let done_too = !search.is_empty()
+        && world.data.notes.iter().any(|note| {
+            let named = note.name().to_lowercase().contains(&search);
+            let mut done = note.tasks.iter().filter(|t| t.done.is_some());
+            done.any(|t| (named || t.holds(&search)) && !fresh.contains(&t.id))
+        });
+    if !done_too && groups.iter().all(|group| group.tasks.is_empty()) {
         let words = if search.is_empty() {
             &dress.spec.words.empty
         } else {
@@ -786,6 +801,10 @@ fn unfinished(ui: &mut Ui, world: &mut World, dress: &Dress) {
             task_row(ui, world, win, dress, note, task, &ink);
         }
         ui.add_space(6.0);
+    }
+    if done_too {
+        label(ui, dress, "Finished", 1.1, ink.text);
+        finished(ui, world, dress, Local::now().date_naive());
     }
 }
 

@@ -14,7 +14,7 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 - **The dashboard** shows every task from every note in one list. One menu takes you to today's tasks, a single note, your progress, looks and settings. Search and sorting by date are built in.
 - **The pomodoro** is its own little window that can stay on top. The eight ordinary looks show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
 - **On your phone.** Turn it on in Settings, scan the code, and see, tick and add tasks over your home Wi-Fi. No account and nothing to install.
-- **Change the look** of the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
+- **Change the look** of the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, things floating by, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
 

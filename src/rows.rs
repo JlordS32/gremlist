@@ -221,7 +221,7 @@ pub fn task_row(
     let shade = if hovered { ink.text } else { ink.faint };
     let tip = "Date, reminder, repeat, steps";
     if !done && spot(ui, 0.0, Icon::Menu, shade, tip) {
-        world.live(win).details = Some(task);
+        world.live(win).look_into(Some(task));
     }
     Some(row)
 }
@@ -522,10 +522,23 @@ fn meta(
     let mut words = facts(item, stamp);
     let on_today = win == Win::Today || (win == Win::Board && world.page == Page::Today);
     let today = when::day_of(stamp);
-    let later = item.due.is_none_or(|due| due.day > today);
-    if item.open() && item.today == Some(today) && later && !on_today {
-        let gap = if words.is_empty() { "" } else { ", " };
-        words = format!("Planned for today{gap}{words}");
+    let planned = item
+        .today
+        .filter(|day| item.open() && *day >= today && item.due.is_none_or(|due| due.day > *day));
+    if let Some(day) = planned {
+        let said = when::Due { day, minute: None }.say(today);
+        let hidden = on_today && day == today;
+        if item.due.is_some() {
+            let due = words.replacen("Tomorrow", "tomorrow", 1);
+            words = if hidden {
+                format!("Due {due}")
+            } else {
+                format!("Planned for {}, due {due}", said.to_lowercase())
+            };
+        } else if !hidden {
+            let gap = if words.is_empty() { "" } else { ", " };
+            words = format!("{said}{gap}{words}");
+        }
     }
     let by_date = world.data.settings.by_date && world.filter.is_none();
     let mixed = win == Win::Today || (win == Win::Board && (by_date || world.page == Page::Today));
@@ -566,7 +579,7 @@ fn meta(
             .interact(spot, id, Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand);
         if press.clicked() {
-            world.live(win).details = Some(item.id);
+            world.live(win).look_into(Some(item.id));
         }
     }
     tall + 2.0
@@ -589,6 +602,7 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
         crate::world::Lost::Note(..) => "Note deleted",
         crate::world::Lost::Tidied(_) => "Finished tasks hidden",
         crate::world::Lost::Looks(_) => "Everything matches now",
+        crate::world::Lost::Plans(_) => "Moved to tomorrow",
     };
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_millis(500));
