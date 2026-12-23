@@ -2,13 +2,16 @@ use eframe::egui::{self, Color32, FontSelection, Id, Rect, TextEdit, Ui, pos2};
 
 use crate::{
     alive::{Walker, drift, effects, keep_moving, sway},
+    details, feral,
     rows::{Ink, carry, draft_row, task_row, undo_bar},
     skin::Dress,
     styling,
+    when::{self, Due},
     widgets::{
-        Button, Icon, button, drag_window, icon_at, icon_size, label, on, resize_window, wear,
+        Button, Icon, button, drag_window, icon_at, icon_size, label, on, one_line, pill,
+        resize_window, wear,
     },
-    world::{Page, Target, Win, World, dice},
+    world::{Page, Target, Win, World, dice, now},
 };
 
 pub struct Paper {
@@ -19,12 +22,14 @@ pub struct Paper {
 }
 
 pub fn paper(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) -> Paper {
+    let wild = world.wild(win);
+    let angry = world.ringing(win).is_some() || wild > 2;
     let time = ui.input(|i| i.time);
     let screen = ui.max_rect();
     let nudge = sway(dress, win.seed(), time);
     let area = Rect::from_min_max(screen.min + egui::vec2(0.0, dress.headroom()), screen.max);
     let paper = dress.snapped(area).translate(nudge);
-    let (bar, body) = (dress.bar(paper), dress.body(paper));
+    let (bar, mut body) = (dress.bar(paper), dress.body(paper));
 
     let top = Rect::from_min_max(screen.min, pos2(paper.right(), bar.bottom()));
     let grabbed = drag_window(ui, top, "drag");
@@ -40,9 +45,13 @@ pub fn paper(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) -> Paper {
 
     dress.paint_note(ui.painter(), paper, time);
     drift(ui.painter(), dress, body, win.seed(), time);
+    if wild > 0 {
+        let art = world.skins.wild(ui.ctx());
+        body = feral::grow(ui.painter(), dress, &art, paper, body, wild, time);
+    }
 
     let cheering = world.live(win).cheer.is_some();
-    let mut bubble = Rect::NOTHING;
+    let mut bubble = Rect::from_min_size(bar.left_top() + egui::vec2(40.0, 2.0), egui::Vec2::ZERO);
     let guests = if dress.look.weird == 3 { 3 } else { 1 };
     for i in 0..guests {
         let Some(own) = &dress.critter else {
@@ -63,8 +72,13 @@ pub fn paper(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) -> Paper {
             spec: &spec,
             seed: win.seed() * 13 + i,
             px: dress.px,
-            speed: dress.speed(),
+            speed: dress.speed() * if angry { 2.0 } else { 1.0 },
             cheering,
+            tint: if angry {
+                Color32::from_rgb(255, 110, 100)
+            } else {
+                Color32::WHITE
+            },
         };
         let edge = 6.0 * dress.px;
         let at = walker.paint(
@@ -110,7 +124,8 @@ pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
         note.look.clone(),
         note.tasks.iter().any(|t| t.done.is_some() && !t.tidied),
     );
-    let dress = world.skins.dress(ui.ctx(), &look);
+    let mut dress = world.skins.dress(ui.ctx(), &look);
+    feral::fade(&mut dress, world.wild(win));
     let sheet = paper(ui, world, win, &dress);
 
     let step = icon_size(ui, &dress);
@@ -148,6 +163,7 @@ pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
         let live = world.live(win);
         live.menu = !menu;
         live.sure = false;
+        live.details = None;
     }
     if on_top
         && icon_at(ui, &dress, Icon::Pin, at(2.0), ink, "Stop staying on top").clicked()
@@ -159,10 +175,95 @@ pub fn show(ui: &mut Ui, world: &mut World, id: u64) {
     let mut body = inside(ui, &dress, sheet.body);
     if menu {
         note_menu(&mut body, world, id, &dress, on_top, has_done);
+    } else if let Some(task) = world.live(win).details {
+        let ink = Ink {
+            text: dress.palette.ink,
+            faint: dress.palette.faint,
+            back: dress.palette.paper,
+        };
+        details::show(&mut body, world, win, &dress, task, &ink);
     } else {
+        alarm(&mut body, world, win, &dress);
         writing(&mut body, world, id, &dress);
     }
     finish(ui, world, win, &dress, &sheet);
+}
+
+fn alarm(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) {
+    let Some(item) = world.ringing(win) else {
+        return;
+    };
+    let (task, text, due) = (item.id, item.text.clone(), item.due);
+    let time = ui.input(|i| i.time);
+    let stamp = now();
+    let today = when::day_of(stamp);
+    let fill = dress.palette.accent;
+    let ink = on(fill);
+    let room = ui.available_width();
+    let words = due.map_or(String::new(), |due| due.say(today));
+    let top = ui.cursor().min;
+    let big = one_line(ui, &text, dress.font(1.05), ink, room - 20.0);
+    let small = one_line(ui, &words, dress.font(0.85), ink, room - 20.0);
+    let names = ["Done", "10 min", "Tomorrow", "OK"];
+    let mut rows = 1.0;
+    let mut across = 0.0;
+    for name in names {
+        let wide = one_line(ui, name, dress.font(0.95), ink, room).size().x + 25.0;
+        across += wide;
+        if across > room - 14.0 {
+            (rows, across) = (rows + 1.0, wide);
+        }
+    }
+    let step = (dress.font(0.95).size + 19.0) * rows - 5.0;
+    let inner = big.size().y + small.size().y;
+    let block = Rect::from_min_size(top, egui::vec2(room - 4.0, inner + step + 24.0));
+    dress.block(ui.painter(), block, dress.px, fill);
+    let at = top + egui::vec2(10.0, 7.0);
+    let under = at + egui::vec2(0.0, big.size().y);
+    ui.painter().galley(at, big, ink);
+    ui.painter().galley(under, small, ink);
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(Rect::from_min_max(
+                pos2(at.x, top.y + inner + 13.0),
+                block.max - egui::vec2(6.0, 6.0),
+            ))
+            .layout(egui::Layout::left_to_right(egui::Align::Min).with_main_wrap(true)),
+    );
+    let colors = Ink {
+        text: ink,
+        faint: ink,
+        back: fill,
+    };
+    child.spacing_mut().item_spacing = egui::vec2(5.0, 5.0);
+    let mut press = |name| pill(&mut child, dress, &colors, None, name, false);
+    let [done, later, tomorrow, seen] = names.map(&mut press);
+    if done {
+        world.tick(win, task, block.center(), dress, time);
+    }
+    if let Some(item) = world.data.task_mut(task) {
+        if later {
+            item.ringing = false;
+            item.rung = false;
+            item.snooze = Some(stamp + 600_000);
+        }
+        if tomorrow {
+            let minute = due.and_then(|due| due.minute);
+            let repeat = item.repeat;
+            item.set_due(
+                Some(Due {
+                    day: today + 1,
+                    minute,
+                }),
+                stamp,
+            );
+            item.repeat = repeat;
+        }
+        if seen {
+            item.ringing = false;
+        }
+    }
+    ui.add_space(block.height() + 6.0);
 }
 
 fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
@@ -172,6 +273,7 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
         faint: dress.palette.faint,
         back: dress.palette.paper,
     };
+    let today = when::day_of(now());
     styling::keys(ui, world, win);
     styling::hold_focus(ui, world, win);
     let area = ui.available_rect_before_wrap();
@@ -207,7 +309,7 @@ fn writing(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress) {
                 .note(id)
                 .iter()
                 .flat_map(|n| &n.tasks)
-                .filter(|t| !t.tidied)
+                .filter(|t| !t.tidied && !t.sleeping(today))
                 .map(|t| t.id)
                 .collect();
             let rows: Vec<_> = shown
@@ -279,6 +381,10 @@ fn note_menu(ui: &mut Ui, world: &mut World, id: u64, dress: &Dress, on_top: boo
                 world.page = Page::DressUp;
                 world.target = Target::Note(id);
                 world.open(Win::Board);
+                world.live(win).menu = false;
+            }
+            if choice(ui, Icon::Sun, "Today", fill, ink) {
+                world.open(Win::Today);
                 world.live(win).menu = false;
             }
             if choice(ui, Icon::Clock, "Pomodoro", fill, ink) {

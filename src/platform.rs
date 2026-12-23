@@ -1,3 +1,14 @@
+pub const SHORTCUTS: [(&str, u32, u32); 5] = [
+    ("Ctrl+Alt+G", 1 | 2, 0x47),
+    ("Ctrl+Alt+N", 1 | 2, 0x4E),
+    ("Alt+Shift+G", 1 | 4, 0x47),
+    ("Ctrl+Shift+Space", 2 | 4, 0x20),
+    ("Off", 0, 0),
+];
+
+#[cfg(windows)]
+pub use crate::tray::Desk;
+
 #[cfg(windows)]
 mod imp {
     use std::{env, ptr::null, sync::OnceLock};
@@ -19,7 +30,8 @@ mod imp {
                 HiDpi::GetDpiForSystem,
                 WindowsAndMessaging::{
                     EnumThreadWindows, GetSystemMetrics, MB_ICONERROR, MB_OK, MessageBoxW,
-                    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+                    SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN,
+                    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
                 },
             },
         },
@@ -94,6 +106,14 @@ mod imp {
         }
     }
 
+    pub fn main_screen() -> Option<[f32; 2]> {
+        let scale = scale()?;
+        Some(
+            [SM_CXSCREEN, SM_CYSCREEN]
+                .map(|metric| unsafe { GetSystemMetrics(metric) } as f32 / scale),
+        )
+    }
+
     unsafe extern "system" fn remove_frame(window: HWND, _: LPARAM) -> i32 {
         for (attribute, value) in [
             (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND as u32),
@@ -112,7 +132,15 @@ mod imp {
 
     pub fn jingle() {
         static WAV: OnceLock<Vec<u8>> = OnceLock::new();
-        let wav = WAV.get_or_init(super::chime);
+        play(WAV.get_or_init(|| super::chime(&super::DING)));
+    }
+
+    pub fn alarm() {
+        static WAV: OnceLock<Vec<u8>> = OnceLock::new();
+        play(WAV.get_or_init(|| super::chime(&super::GRUMBLE)));
+    }
+
+    fn play(wav: &'static [u8]) {
         unsafe {
             PlaySoundW(
                 wav.as_ptr().cast(),
@@ -125,6 +153,30 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub struct Desk;
+
+    impl Desk {
+        pub fn new(_: &eframe::egui::Context, _: &str) -> Self {
+            Self
+        }
+
+        pub fn tray(&self) -> bool {
+            false
+        }
+
+        pub fn wish(&self) -> Option<&'static str> {
+            None
+        }
+
+        pub fn listen_for(&mut self, _: &str) {}
+
+        pub fn shortcut_taken(&self) -> bool {
+            false
+        }
+
+        pub fn say_still_here(&self) {}
+    }
+
     pub fn starts_with_pc() -> bool {
         false
     }
@@ -146,17 +198,35 @@ mod imp {
     pub fn remove_frames() {}
 
     pub fn jingle() {
-        let _ = super::chime();
+        let _ = super::chime(&super::DING);
+    }
+
+    pub fn alarm() {
+        let _ = super::chime(&super::GRUMBLE);
+    }
+
+    pub fn main_screen() -> Option<[f32; 2]> {
+        None
     }
 }
 
 pub use imp::*;
 
-fn chime() -> Vec<u8> {
+const DING: [(f32, f32); 4] = [(523.0, 0.11), (659.0, 0.11), (784.0, 0.11), (1047.0, 0.38)];
+
+const GRUMBLE: [(f32, f32); 6] = [
+    (392.0, 0.09),
+    (311.0, 0.09),
+    (392.0, 0.09),
+    (311.0, 0.09),
+    (196.0, 0.16),
+    (147.0, 0.34),
+];
+
+fn chime(notes: &[(f32, f32)]) -> Vec<u8> {
     const RATE: u32 = 22_050;
-    let notes = [(523.0, 0.11), (659.0, 0.11), (784.0, 0.11), (1047.0, 0.38)];
     let mut sound = Vec::new();
-    for (pitch, seconds) in notes {
+    for &(pitch, seconds) in notes {
         let count = (RATE as f32 * seconds) as u32;
         for i in 0..count {
             let t = i as f32 / RATE as f32;

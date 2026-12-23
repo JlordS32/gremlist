@@ -7,13 +7,19 @@
 Gremlist is a small Windows app written in Rust. Adding and ticking tasks is plain and quick. It starts out as an ordinary dark app, and can get as strange as you like.
 
 - **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another. Write tasks or plain text, with bold, italic, underline and strikethrough.
-- **The dashboard** shows every task from every note in one list, what you finished each day, and a Progress page that counts it.
+- **Plain words become dates.** Type "send invoice friday 3pm" or "bins every monday". When it is due the note pops up and shakes, and its creature is not happy.
+- **Quick add** from any program with Ctrl+Alt+G. Type, press Enter, carry on.
+- **The Today note** holds the few things you picked for today and asks about what was left over.
+- **Neglected notes go feral.** Ignore one for days and it grows moss, a web, and then teeth.
+- **The dashboard** shows every task from every note in one list, what you finished each day, with search, sorting by date, and pages for progress and a weekly review.
 - **The pomodoro** is its own little window that can stay on top. The eight ordinary looks show a progress ring. Each pixel look has its own prop: a candle melts, a boss loses health, toast browns.
-- **Dress up** the dashboard, the pomodoro and every note separately. There are eighteen looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy) and ten pixel-art ones. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
+- **Dress up** the dashboard, the pomodoro and every note separately. There are twenty-two looks: eight ordinary ones (Light, Dark, Linen, Slate, Sage, Mono, Graphite and Navy), ten pixel-art ones, and four more you win by finishing tasks. Their creatures, tick boxes, floating bits, scenery and lettering can be mixed. Or press Surprise me.
 
 ![The dashboard, two notes and the pomodoro](docs/images/dashboard.png)
 
 ![The ordinary dark look](docs/images/dark.png)
+
+![The Today note, a reminder and a feral note](docs/images/today.png)
 
 ![Six more ordinary looks](docs/images/neutral.png)
 

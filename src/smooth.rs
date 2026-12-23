@@ -246,6 +246,27 @@ pub fn icon(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: Color
             pen.solid(&[(-5.0, -5.0), (2.5, 0.0), (-5.0, 5.0)]);
             pen.solid(&[(3.0, -5.0), (5.0, -5.0), (5.0, 5.0), (3.0, 5.0)]);
         }
+        Icon::Sun => {
+            pen.circle(2.8);
+            for turn in 0..8 {
+                let (y, x) = (turn as f32 * TAU / 8.0).sin_cos();
+                pen.line(&[(x * 4.8, y * 4.8), (x * 6.5, y * 6.5)]);
+            }
+        }
+        Icon::Gear => {
+            pen.circle(2.0);
+            let rim = (0..24).map(|turn| {
+                let (y, x) = ((turn as f32 + 0.5) * TAU / 24.0).sin_cos();
+                let far = if turn % 3 == 0 { 6.6 } else { 4.6 };
+                (x * far, y * far)
+            });
+            pen.ring_of(&rim.collect::<Vec<_>>());
+        }
+        Icon::Search => {
+            let lens = pen.at(-1.2, -1.2);
+            painter.circle_stroke(lens, 4.2 * pen.unit, pen.stroke());
+            pen.line(&[(1.9, 1.9), (6.0, 6.0)]);
+        }
         Icon::Minus => pen.line(&[(-5.5, 0.0), (5.5, 0.0)]),
     }
 }

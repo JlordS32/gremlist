@@ -126,9 +126,13 @@ impl Sheet {
     }
 
     pub fn tile(&self, painter: &Painter, area: Rect, px: f32, down: bool) {
+        self.tile_frame(painter, area, px, down, 0);
+    }
+
+    pub fn tile_frame(&self, painter: &Painter, area: Rect, px: f32, down: bool, frame: u32) {
         let step = self.size * px;
         let mut mesh = Mesh::with_texture(self.texture.id());
-        let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+        let uv = self.uv(frame, Rect::from_min_size(Pos2::ZERO, self.size));
         let mut y = area.top();
         while y < area.bottom() {
             let mut x = area.left();
@@ -375,6 +379,16 @@ pub struct Skins {
     specs: HashMap<String, Arc<Spec>>,
     sheets: HashMap<Key, (Sheet, f64)>,
     icons: Option<Sheet>,
+    wild: Option<Wild>,
+    pub earned: usize,
+}
+
+#[derive(Clone)]
+pub struct Wild {
+    pub moss: Sheet,
+    pub web: Sheet,
+    pub teeth: Sheet,
+    pub eyes: Sheet,
 }
 
 impl Skins {
@@ -388,7 +402,14 @@ impl Skins {
             specs,
             sheets: HashMap::new(),
             icons: None,
+            wild: None,
+            earned: 0,
         }
+    }
+
+    pub fn open_themes(&self) -> impl Iterator<Item = &Theme> {
+        let earned = self.earned;
+        self.themes.iter().filter(move |t| t.spec.unlock <= earned)
     }
 
     pub fn theme(&self, id: &str) -> &Theme {
@@ -502,13 +523,31 @@ impl Skins {
         pick: u64,
     ) -> Option<(Sheet, crate::theme::CritterSpec)> {
         let homes: Vec<&Theme> = self
-            .themes
-            .iter()
+            .open_themes()
             .filter(|t| t.art.contains_key(&Part::Critter))
             .collect();
         let theme = homes.get(pick as usize % homes.len().max(1))?;
         let (id, spec) = (theme.id.clone(), theme.spec.critter.clone());
         Some((self.sheet(ctx, &id, Part::Critter, look)?, spec))
+    }
+
+    pub fn wild(&mut self, ctx: &egui::Context) -> Wild {
+        self.wild
+            .get_or_insert_with(|| {
+                let sheet = |name: &str, bytes: &[u8], frames| {
+                    let art = image::load_from_memory(bytes)
+                        .expect("the wild art is built in")
+                        .to_rgba8();
+                    upload(ctx, name, &art, frames, &Look::default())
+                };
+                Wild {
+                    moss: sheet("moss", include_bytes!("../art/feral/moss.png"), 1),
+                    web: sheet("web", include_bytes!("../art/feral/web.png"), 1),
+                    teeth: sheet("teeth", include_bytes!("../art/feral/teeth.png"), 4),
+                    eyes: sheet("eyes", include_bytes!("../art/feral/eyes.png"), 4),
+                }
+            })
+            .clone()
     }
 
     fn icons(&mut self, ctx: &egui::Context) -> Sheet {

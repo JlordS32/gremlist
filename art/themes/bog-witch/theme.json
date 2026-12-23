@@ -1,0 +1,84 @@
+{
+  "name": "Bog Witch",
+  "font": "jersey",
+  "frame": {
+    "frames": 8,
+    "fps": 7,
+    "slice": [
+      20,
+      35,
+      20,
+      20
+    ],
+    "bar": [
+      8,
+      16,
+      8,
+      12
+    ],
+    "body": [
+      9,
+      33,
+      9,
+      18
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 6,
+    "sink": 2,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 12
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "rise",
+    "count": 7
+  },
+  "colors": {
+    "paper": "#e9f0c8",
+    "ink": "#1c2a14",
+    "faint": "#55663a",
+    "accent": "#7b2fa8",
+    "bar_ink": "#d8ff8a",
+    "sky": "#12201c",
+    "sky_ink": "#e6ffc4",
+    "panel": "#2a1c38",
+    "panel_ink": "#eadcff"
+  },
+  "words": {
+    "title": "Name this brew",
+    "task": "What goes in the pot?",
+    "empty": "The pot is empty. Ribbit.",
+    "done": "Boiled",
+    "cheers": [
+      "Hex yeah",
+      "Toad-ally",
+      "Double bubble",
+      "Eye of done"
+    ],
+    "focus": "Brewing",
+    "rest": "Lick a toad"
+  },
+  "unlock": 10
+}

@@ -1,0 +1,84 @@
+{
+  "name": "Mimic",
+  "font": "jersey",
+  "frame": {
+    "frames": 8,
+    "fps": 7,
+    "slice": [
+      20,
+      38,
+      20,
+      23
+    ],
+    "bar": [
+      9,
+      12,
+      9,
+      12
+    ],
+    "body": [
+      9,
+      38,
+      9,
+      22
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 6,
+    "sink": 2,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 12
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "twinkle",
+    "count": 6
+  },
+  "colors": {
+    "paper": "#fbeec2",
+    "ink": "#2c140c",
+    "faint": "#76502a",
+    "accent": "#a8223c",
+    "bar_ink": "#fff1c4",
+    "sky": "#1c0d14",
+    "sky_ink": "#ffeac0",
+    "panel": "#33141f",
+    "panel_ink": "#ffe3b8"
+  },
+  "words": {
+    "title": "Name your treasure",
+    "task": "Feed me a task",
+    "empty": "So hungry. So empty.",
+    "done": "Devoured",
+    "cheers": [
+      "CHOMP",
+      "Delicious",
+      "*burp*",
+      "More. MORE."
+    ],
+    "focus": "Lurking",
+    "rest": "Digesting"
+  },
+  "unlock": 50
+}

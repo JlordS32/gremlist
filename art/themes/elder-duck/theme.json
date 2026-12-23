@@ -1,0 +1,84 @@
+{
+  "name": "Elder Duck",
+  "font": "jersey",
+  "frame": {
+    "frames": 12,
+    "fps": 8,
+    "slice": [
+      20,
+      35,
+      20,
+      18
+    ],
+    "bar": [
+      9,
+      17,
+      9,
+      12
+    ],
+    "body": [
+      9,
+      35,
+      9,
+      18
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 5,
+    "sink": 2,
+    "floats": true
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 12
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "swim",
+    "count": 6
+  },
+  "colors": {
+    "paper": "#1a1230",
+    "ink": "#f6f0c0",
+    "faint": "#a99cd0",
+    "accent": "#ffd23f",
+    "bar_ink": "#2a1406",
+    "sky": "#0a0618",
+    "sky_ink": "#f6f0c0",
+    "panel": "#24143c",
+    "panel_ink": "#f6f0c0"
+  },
+  "words": {
+    "title": "Name the unnameable",
+    "task": "What must be offered?",
+    "empty": "The void quacks softly.",
+    "done": "Consumed",
+    "cheers": [
+      "QUACK.",
+      "It is pleased",
+      "It saw that",
+      "Squeak of doom"
+    ],
+    "focus": "It awakens",
+    "rest": "It slumbers"
+  },
+  "unlock": 100
+}

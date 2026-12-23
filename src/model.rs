@@ -2,7 +2,10 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::marks::Marks;
+use crate::{
+    marks::Marks,
+    when::{self, Due, Plan, Repeat},
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,6 +84,107 @@ pub struct Task {
     pub plain: bool,
     #[serde(skip_serializing_if = "Marks::is_empty")]
     pub marks: Marks,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due: Option<Due>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Repeat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub asleep: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rung: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ringing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snooze: Option<i64>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub urgent: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub today: Option<i32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Step>,
+    #[serde(skip_serializing_if = "nothing")]
+    pub spent: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Step {
+    pub text: String,
+    pub done: bool,
+}
+
+fn is_zero(level: &u8) -> bool {
+    *level == 0
+}
+
+fn nothing(spent: &i64) -> bool {
+    *spent == 0
+}
+
+impl Task {
+    pub fn open(&self) -> bool {
+        self.done.is_none() && !self.plain
+    }
+
+    pub fn sleeping(&self, today: i32) -> bool {
+        self.asleep && self.done.is_none() && self.due.is_some_and(|due| due.day > today)
+    }
+
+    pub fn set_due(&mut self, due: Option<Due>, now: i64) {
+        self.due = due;
+        self.snooze = None;
+        self.ringing = false;
+        self.asleep = false;
+        self.rung = due.is_none_or(|due| due.rings_at() <= now);
+        if due.is_none() {
+            self.repeat = None;
+        }
+    }
+
+    pub fn follow(&mut self, plan: &Plan, now: i64) {
+        if plan.due.is_some() {
+            self.set_due(plan.due, now);
+            self.repeat = plan.repeat;
+        }
+        self.urgent = self.urgent.max(plan.urgent);
+    }
+
+    pub fn wants_to_ring(&self, now: i64) -> bool {
+        self.open()
+            && !self.rung
+            && self
+                .due
+                .is_some_and(|due| self.snooze.unwrap_or(due.rings_at()) <= now)
+    }
+
+    pub fn for_today(&self, today: i32) -> bool {
+        !self.plain
+            && !self.sleeping(today)
+            && (self.today == Some(today) || (self.due_by(today) && self.fresh(today)))
+    }
+
+    fn fresh(&self, today: i32) -> bool {
+        self.done.is_none_or(|at| when::day_of(at) == today)
+    }
+
+    fn due_by(&self, today: i32) -> bool {
+        self.due.is_some_and(|due| due.day <= today)
+    }
+
+    pub fn left_over(&self, today: i32) -> bool {
+        self.open() && self.today.is_some_and(|day| day < today) && !self.due_by(today)
+    }
+
+    pub fn holds(&self, search: &str) -> bool {
+        let has = |text: &str| text.to_lowercase().contains(search);
+        match search {
+            "!" => self.urgent > 0,
+            "!!" => self.urgent > 1,
+            _ => has(&self.text) || self.steps.iter().any(|step| has(&step.text)),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -113,14 +217,43 @@ pub struct Note {
     pub tasks: Vec<Task>,
     pub look: Look,
     pub place: Place,
+    pub touched: i64,
 }
 
 impl Note {
     pub fn left(&self) -> usize {
+        let today = when::day_of(chrono::Utc::now().timestamp_millis());
         self.tasks
             .iter()
-            .filter(|t| t.done.is_none() && !t.plain)
+            .filter(|t| t.open() && !t.sleeping(today))
             .count()
+    }
+
+    pub fn wild(&self, now: i64) -> u8 {
+        let today = when::day_of(now);
+        if self.touched == 0 {
+            return 0;
+        }
+        let touched = when::day_of(self.touched);
+        let waiting = self.tasks.iter().filter(|t| t.open());
+        let since = waiting
+            .map(|t| t.due.map_or(touched, |due| due.day.max(touched)))
+            .min()
+            .unwrap_or(today);
+        match today - since {
+            ..3 => 0,
+            3..5 => 1,
+            5..8 => 2,
+            _ => 3,
+        }
+    }
+
+    pub fn same_work(&self, other: &Self) -> bool {
+        self.title == other.title
+            && self.tasks.len() == other.tasks.len()
+            && self.tasks.iter().zip(&other.tasks).all(|(a, b)| {
+                a.text == b.text && a.done == b.done && a.steps == b.steps && a.urgent == b.urgent
+            })
     }
 
     pub fn name(&self) -> String {
@@ -278,6 +411,37 @@ pub struct Data {
     pub drafts: Vec<(Option<u64>, String)>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub finished_and_deleted: Vec<i64>,
+    pub today_look: Look,
+    pub today_place: Place,
+    pub focus_days: Vec<(i32, i64)>,
+    pub best: usize,
+    pub last_day: i32,
+    pub told_about_tray: bool,
+    pub settings: Settings,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub shortcut: String,
+    pub stay: bool,
+    pub sound: bool,
+    pub wild: bool,
+    pub morning: bool,
+    pub by_date: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            shortcut: "Ctrl+Alt+G".into(),
+            stay: true,
+            sound: true,
+            wild: true,
+            morning: true,
+            by_date: false,
+        }
+    }
 }
 
 impl Default for Data {
@@ -296,6 +460,13 @@ impl Default for Data {
             wardrobe: Vec::new(),
             drafts: Vec::new(),
             finished_and_deleted: Vec::new(),
+            today_look: Look::default(),
+            today_place: Place::default(),
+            focus_days: Vec::new(),
+            best: 0,
+            last_day: 0,
+            told_about_tray: false,
+            settings: Settings::default(),
         }
     }
 }
@@ -407,6 +578,7 @@ impl Data {
         let at = tasks.iter().position(|t| t.id == task)?;
         tasks[at].plain = true;
         tasks[at].done = None;
+        (tasks[at].due, tasks[at].repeat, tasks[at].today) = (None, None, None);
         let mut spot = spot;
         let mut keep = at;
         if let Some(before) = tasks[..at].iter().rposition(|t| !t.tidied)
@@ -482,6 +654,73 @@ impl Data {
             }
         }
         Some((focus, usize::MAX))
+    }
+
+    pub fn finish(&mut self, task: u64, now: i64) {
+        let Some(item) = self.task_mut(task) else {
+            return;
+        };
+        item.done = Some(now);
+        (item.ringing, item.snooze) = (false, None);
+        let (Some(repeat), Some(due)) = (item.repeat, item.due) else {
+            return;
+        };
+        let today = when::day_of(now);
+        let day = repeat.after(due.day, today);
+        let copy = Task {
+            made: now,
+            done: None,
+            rounds: 0,
+            spent: 0,
+            next: None,
+            today: None,
+            tidied: false,
+            rung: false,
+            asleep: true,
+            due: Some(Due { day, ..due }),
+            steps: item
+                .steps
+                .iter()
+                .map(|step| Step {
+                    done: false,
+                    ..step.clone()
+                })
+                .collect(),
+            ..item.clone()
+        };
+        let id = self.id();
+        for note in &mut self.notes {
+            if let Some(at) = note.tasks.iter().position(|t| t.id == task) {
+                note.tasks[at].next = Some(id);
+                note.tasks.insert(at + 1, Task { id, ..copy });
+                return;
+            }
+        }
+    }
+
+    pub fn unfinish(&mut self, task: u64) {
+        let Some(item) = self.task_mut(task) else {
+            return;
+        };
+        (item.done, item.tidied) = (None, false);
+        let (next, text) = (item.next.take(), item.text.clone());
+        for note in &mut self.notes {
+            note.tasks
+                .retain(|t| Some(t.id) != next || t.done.is_some() || t.text != text);
+        }
+    }
+
+    pub fn done_days(&self) -> Vec<chrono::NaiveDate> {
+        let kept = self.notes.iter().flat_map(|n| &n.tasks);
+        kept.filter_map(|t| t.done.as_ref())
+            .chain(&self.finished_and_deleted)
+            .map(|at| when::local(*at).date_naive())
+            .collect()
+    }
+
+    pub fn finished(&self) -> usize {
+        let kept = self.notes.iter().flat_map(|n| &n.tasks);
+        kept.filter(|t| t.done.is_some()).count() + self.finished_and_deleted.len()
     }
 
     pub fn bring_back(&mut self, stamps: impl IntoIterator<Item = i64>) {
@@ -723,6 +962,66 @@ mod tests {
         pomo.short = 9;
         pomo.length_changed(before, 3 * minute);
         assert_eq!(pomo.left, 3 * minute);
+    }
+
+    #[test]
+    fn a_repeating_task_comes_back_and_can_be_unticked() {
+        let (mut data, note) = with_note();
+        let first = data.add_task(note, None, "bins", 1).unwrap();
+        let now = 1_800_000_000_000;
+        let today = when::day_of(now);
+        let task = data.task_mut(first).unwrap();
+        task.set_due(
+            Some(Due {
+                day: today,
+                minute: None,
+            }),
+            now,
+        );
+        task.repeat = Some(Repeat::Day);
+        data.finish(first, now);
+        assert_eq!(data.notes[0].tasks.len(), 2);
+        let copy = data.notes[0].tasks[1].clone();
+        assert_eq!(copy.due.unwrap().day, today + 1);
+        assert!(copy.sleeping(today) && !copy.sleeping(today + 1));
+        assert!(!copy.wants_to_ring(now) && copy.wants_to_ring(now + 3 * 86_400_000));
+        data.unfinish(first);
+        assert_eq!(data.notes[0].tasks.len(), 1);
+        assert_eq!(data.notes[0].tasks[0].next, None);
+    }
+
+    #[test]
+    fn a_reminder_rings_once_and_can_wait() {
+        let mut task = Task::default();
+        let now = 1_800_000_000_000;
+        let due = Due {
+            day: when::day_of(now) + 1,
+            minute: Some(600),
+        };
+        task.set_due(Some(due), now);
+        let at = due.rings_at();
+        assert!(!task.wants_to_ring(at - 1) && task.wants_to_ring(at));
+        task.rung = true;
+        assert!(!task.wants_to_ring(at));
+        (task.rung, task.snooze) = (false, Some(at + 600_000));
+        assert!(!task.wants_to_ring(at + 1) && task.wants_to_ring(at + 600_000));
+        task.set_due(Some(due), at + 5);
+        assert!(!task.wants_to_ring(at + 5));
+    }
+
+    #[test]
+    fn only_neglected_notes_go_wild() {
+        let (mut data, note) = with_note();
+        let task = data.add_task(note, None, "x", 1).unwrap();
+        let day = 86_400_000;
+        let now = 1_800_000_000_000;
+        data.notes[0].touched = now;
+        let wild: Vec<u8> = (0..10)
+            .map(|days| data.notes[0].wild(now + days * day))
+            .collect();
+        assert_eq!(wild, [0, 0, 0, 1, 1, 2, 2, 2, 3, 3]);
+        data.finish(task, now);
+        assert_eq!(data.notes[0].wild(now + 9 * day), 0);
     }
 
     #[test]

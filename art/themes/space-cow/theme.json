@@ -1,0 +1,84 @@
+{
+  "name": "Space Cow",
+  "font": "pixelify",
+  "frame": {
+    "frames": 8,
+    "fps": 6,
+    "slice": [
+      20,
+      32,
+      20,
+      18
+    ],
+    "bar": [
+      9,
+      17,
+      9,
+      12
+    ],
+    "body": [
+      9,
+      33,
+      9,
+      18
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 5,
+    "sink": 1,
+    "floats": true
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 12
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "rise",
+    "count": 6
+  },
+  "colors": {
+    "paper": "#efffd8",
+    "ink": "#14261c",
+    "faint": "#4c6a50",
+    "accent": "#0f7f70",
+    "bar_ink": "#1a2038",
+    "sky": "#0b1030",
+    "sky_ink": "#f0f4ff",
+    "panel": "#1c2248",
+    "panel_ink": "#f0f4ff"
+  },
+  "words": {
+    "title": "Name this mission",
+    "task": "What needs beaming up?",
+    "empty": "Houston, we have no tasks.",
+    "done": "Abducted",
+    "cheers": [
+      "Moo-ston, done",
+      "Udderly stellar",
+      "Holy cow",
+      "Beamed!"
+    ],
+    "focus": "Liftoff",
+    "rest": "Graze in peace"
+  },
+  "unlock": 25
+}

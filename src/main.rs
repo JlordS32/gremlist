@@ -3,12 +3,17 @@
 mod alive;
 mod app;
 mod board;
+mod details;
 mod dressup;
+mod feral;
 mod marks;
 mod model;
 mod note;
 mod platform;
+mod quick;
+mod review;
 mod rows;
+mod settings;
 mod skin;
 mod smooth;
 mod stats;
@@ -16,6 +21,10 @@ mod store;
 mod styling;
 mod theme;
 mod timer;
+mod today;
+#[cfg(windows)]
+mod tray;
+mod when;
 mod widgets;
 mod world;
 
@@ -36,11 +45,16 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let Opened::Ready(store) = Store::open()? else {
+    let asked = |flag: &str| std::env::args().any(|arg| arg == flag);
+    let ask = ["add", "today"]
+        .into_iter()
+        .find(|name| asked(&format!("--{name}")))
+        .unwrap_or_default();
+    let Opened::Ready(store) = Store::open(ask)? else {
         return Ok(());
     };
-    let quiet = std::env::args().any(|arg| arg == "--quiet");
-    let world = World::new(store, quiet)?;
+    let mut world = World::new(store, asked("--quiet") || !ask.is_empty())?;
+    world.answer(ask);
     let picture = image::load_from_memory(include_bytes!("../art/icon.png"))?.to_rgba8();
     let icon = Arc::new(IconData {
         width: picture.width(),
@@ -66,7 +80,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Box::new(move |cc| {
             cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
             skin::install_fonts(&cc.egui_ctx);
-            Ok(Box::new(App::new(world, icon)))
+            Ok(Box::new(App::new(world, icon, &cc.egui_ctx)))
         }),
     )?;
     Ok(())

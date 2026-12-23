@@ -2,11 +2,12 @@ import importlib
 import json
 import pathlib
 
+import feral
 import pix
 from icons import app_icon, icons
 
 ROOT = pathlib.Path(__file__).resolve().parent
-LOOKS = ["plain", "ghost", "quest", "arcade", "slime", "toast", "cat", "haunted-pc", "fishtank", "cursed"]
+LOOKS = ["plain", "ghost", "quest", "arcade", "slime", "toast", "cat", "haunted-pc", "fishtank", "cursed", "bog-witch", "space-cow", "mimic", "elder-duck"]
 
 
 def build(look):
@@ -35,6 +36,7 @@ def build(look):
 def main():
     pix.strip(icons()).save(ROOT / "icons.png")
     app_icon().save(ROOT / "icon.png")
+    feral.build(ROOT)
     for look in LOOKS:
         if (ROOT / "looks" / (look.replace("-", "_") + ".py")).exists():
             build(look)

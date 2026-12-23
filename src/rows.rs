@@ -5,9 +5,12 @@ use eframe::egui::{
 };
 
 use crate::{
-    skin::Dress,
+    details,
+    model::Task,
+    skin::{Dress, readable},
     styling::{Words, note_cursor, pen},
-    widgets::{Icon, icon_for, icon_size, small_px},
+    when,
+    widgets::{Icon, icon_for, icon_size, on, one_line, small_px},
     world::{Win, World, now},
 };
 
@@ -91,10 +94,12 @@ pub fn task_row(
         output.text_clip_rect,
     );
     let text_rect = inside.min_rect();
-    let row = Rect::from_min_max(
-        pos2(left, row_top),
-        pos2(right, text_rect.bottom().max(row_top + first)),
-    );
+    let mut bottom = text_rect.bottom().max(row_top + first);
+    if !item.plain {
+        let at = pos2(text_left, bottom);
+        bottom += meta(ui, world, win, dress, note, &item, ink, at, text_right);
+    }
+    let row = Rect::from_min_max(pos2(left, row_top), pos2(right, bottom));
     ui.allocate_rect(row, Sense::hover());
 
     if let Some((_, spot)) = world.live(win).focus.take_if(|(wanted, _)| *wanted == task) {
@@ -144,10 +149,10 @@ pub fn task_row(
 
     let at = Pos2::new(left, row_top + (first - tick.y) / 2.0);
     let box_rect = Rect::from_min_size(at, tick);
-    let sense = if win == Win::Board {
-        Sense::click()
-    } else {
+    let sense = if matches!(win, Win::Note(_)) {
         Sense::click_and_drag()
+    } else {
+        Sense::click()
     };
     let click = ui
         .interact(box_rect.expand(4.0), id.with("tick"), sense)
@@ -180,7 +185,7 @@ pub fn task_row(
 
     if ui.rect_contains_pointer(row) && !ui.ctx().is_being_dragged(click.id) && !text.is_empty() {
         let step = icon_size(ui, dress);
-        let count = if done { 1.0 } else { 2.0 };
+        let count = if done { 1.0 } else { 3.0 };
         let y = row_top + first / 2.0;
         let back = Rect::from_min_max(
             pos2(right - step * count - 4.0, y - step / 2.0),
@@ -213,6 +218,11 @@ pub fn task_row(
             .clicked()
         {
             world.focus_on(task);
+        }
+        let spot = pos2(right - step * 2.5, y);
+        let tip = "Date, repeat, steps and more";
+        if !done && icon_for(ui, dress, task, Icon::Menu, spot, ink.text, tip).clicked() {
+            world.live(win).details = Some(task);
         }
     }
     Some(row)
@@ -289,6 +299,7 @@ pub fn draft_row(
     let meant_for = std::mem::replace(&mut world.live(win).draft_note, note);
     if meant_for != note && !draft.trim().is_empty() {
         world.add_lines(
+            win,
             meant_for,
             &std::mem::take(&mut draft),
             &std::mem::take(&mut marks),
@@ -365,7 +376,7 @@ pub fn draft_row(
         let whole = std::mem::replace(&mut draft, rest);
         let (all, kept) = (whole.chars().count(), draft.chars().count());
         let kept_marks = marks.cut(all..all + kept);
-        world.add_lines(note, &whole, &marks);
+        world.add_lines(win, note, &whole, &marks);
         marks = kept_marks;
         if !leaving {
             write_at(ui, id, draft.chars().count());
@@ -385,8 +396,105 @@ pub fn draft_row(
             .map(|t| t.id);
         world.live(win).focus = last.map(|id| (id, usize::MAX));
     }
-    world.live(win).draft = draft;
-    world.live(win).draft_marks = marks;
+    let fresh = draft != before;
+    let (_, plan) = when::read(&draft, when::local(now()));
+    let live = world.live(win);
+    live.literal &= !draft.is_empty();
+    if !plan.is_empty() && !live.literal && !draft.contains('\n') {
+        let heard = ui.horizontal(|ui| {
+            ui.add_space(tick.x + 3.0);
+            let room = right - left - tick.x - 9.0;
+            details::heard(ui, dress, &plan, ink, room)
+        });
+        if fresh {
+            ui.scroll_to_rect(heard.response.rect.expand(4.0), None);
+        }
+        if heard.inner {
+            live.literal = true;
+            live.focus_draft = true;
+        }
+    }
+    live.draft = draft;
+    live.draft_marks = marks;
+}
+
+fn facts(item: &Task, stamp: i64) -> String {
+    let today = when::day_of(stamp);
+    let mut parts = Vec::new();
+    if item.open() {
+        parts.extend(item.due.map(|due| {
+            let late = if due.is_late(stamp) { "Late, " } else { "" };
+            format!("{late}{}", due.say(today))
+        }));
+        parts.extend(item.repeat.map(when::Repeat::say));
+        if item.snooze.is_some() {
+            parts.push("snoozed".into());
+        }
+        if !item.steps.is_empty() {
+            let done = item.steps.iter().filter(|step| step.done).count();
+            parts.push(format!("{done} of {} steps", item.steps.len()));
+        }
+    }
+    parts.extend(details::length(item.spent));
+    parts.join(", ")
+}
+
+#[expect(clippy::too_many_arguments)]
+fn meta(
+    ui: &Ui,
+    world: &mut World,
+    win: Win,
+    dress: &Dress,
+    note: u64,
+    item: &Task,
+    ink: &Ink,
+    at: Pos2,
+    right: f32,
+) -> f32 {
+    let stamp = now();
+    let mut words = facts(item, stamp);
+    let mixed = win == Win::Today || (win == Win::Board && world.data.settings.by_date);
+    if mixed && let Some(note) = world.data.note(note) {
+        let gap = if words.is_empty() { "" } else { ", " };
+        words = format!("{words}{gap}{}", note.name());
+    }
+    let urgent = if item.open() { item.urgent } else { 0 };
+    if words.is_empty() && urgent == 0 {
+        return 0.0;
+    }
+    let font = dress.font(0.8);
+    let accent = dress.palette.accent;
+    let late = item.open() && item.due.is_some_and(|due| due.is_late(stamp));
+    let color = if late {
+        readable(accent, ink.back, 4.5)
+    } else {
+        ink.faint
+    };
+    let mut x = at.x;
+    let mut tall = 0.0_f32;
+    if urgent > 0 {
+        let marks = "!".repeat(usize::from(urgent));
+        let galley = one_line(ui, &marks, font.clone(), on(accent), 40.0);
+        let chip = Rect::from_min_size(at, galley.size() + vec2(10.0, 0.0));
+        dress.block(ui.painter(), chip, small_px(dress, ui), accent);
+        ui.painter().galley(at + vec2(5.0, 0.0), galley, on(accent));
+        x = chip.right() + 6.0;
+        tall = chip.height();
+    }
+    let galley = one_line(ui, &words, font, color, right - x);
+    tall = tall.max(galley.size().y);
+    let spot = Rect::from_min_size(at, vec2(x - at.x + galley.size().x, tall));
+    ui.painter().galley(pos2(x, at.y), galley, color);
+    if item.open() {
+        let id = Id::unique(("facts", win, item.id));
+        let press = ui
+            .interact(spot, id, Sense::click())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        if press.clicked() {
+            world.live(win).details = Some(item.id);
+        }
+    }
+    tall + 2.0
 }
 
 pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect) {

@@ -8,13 +8,15 @@ use crate::{
     platform,
     skin::{Dress, FONTS, Skins},
     store::{Loaded, Store},
-    theme,
+    theme, when,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Win {
     Board,
     Pomodoro,
+    Today,
+    Quick,
     Note(u64),
 }
 
@@ -27,6 +29,8 @@ impl Win {
         match self {
             Self::Board => 1,
             Self::Pomodoro => 2,
+            Self::Today => 3,
+            Self::Quick => 4,
             Self::Note(id) => id + 10,
         }
     }
@@ -37,13 +41,16 @@ pub enum Page {
     Todo,
     Done,
     Progress,
+    Review,
     DressUp,
+    Settings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
     Board,
     Pomodoro,
+    Today,
     NewNotes,
     Note(u64),
 }
@@ -82,6 +89,14 @@ pub struct Live {
     pub ticked: HashMap<u64, f64>,
     pub sparks: Vec<Spark>,
     pub cheer: Option<(f64, String)>,
+    pub details: Option<u64>,
+    pub typed: String,
+    pub misheard: bool,
+    pub literal: bool,
+    pub picking: bool,
+    pub shake: Option<(f64, Pos2)>,
+    pub shake_soon: bool,
+    pub gentle: bool,
 }
 
 pub enum Lost {
@@ -107,6 +122,15 @@ pub struct World {
     pub trouble: Option<String>,
     pub starts_with_pc: bool,
     pub notice: Option<String>,
+    pub news: Option<(String, String)>,
+    pub quick_place: Place,
+    pub quick_note: Option<u64>,
+    pub search: String,
+    pub weeks_back: u32,
+    pub rang: Vec<Win>,
+    pub tray: bool,
+    pub shortcut_taken: bool,
+    focus_since: Option<(i64, Option<u64>)>,
     saved: Data,
 }
 
@@ -174,13 +198,24 @@ impl World {
             trouble: None,
             starts_with_pc: platform::starts_with_pc(),
             notice,
+            news: None,
+            quick_place: Place::default(),
+            quick_note: None,
+            search: String::new(),
+            weeks_back: 0,
+            rang: Vec::new(),
+            tray: false,
+            shortcut_taken: false,
+            focus_since: None,
         };
         if world.starts_with_pc {
             platform::start_with_pc(true);
         }
         for (note, text) in std::mem::take(&mut world.data.drafts) {
-            world.add_lines(note, &text, &Marks::default());
+            world.add_lines(Win::Board, note, &text, &Marks::default());
         }
+        world.skins.earned = world.data.best;
+        world.count_finished();
         Ok(world)
     }
 
@@ -188,7 +223,7 @@ impl World {
         if let Some(live) = self.live.get_mut(&win) {
             let (note, text) = (live.draft_note, std::mem::take(&mut live.draft));
             let marks = std::mem::take(&mut live.draft_marks);
-            self.add_lines(note, &text, &marks);
+            self.add_lines(win, note, &text, &marks);
         }
         if let Win::Note(id) = win
             && let Some(note) = self.data.note_mut(id)
@@ -205,6 +240,7 @@ impl World {
             .map(|live| (live.draft_note, live.draft.clone()))
             .collect();
         self.data.drafts.sort();
+        self.mark_touched();
         if self.data == self.saved {
             return true;
         }
@@ -233,6 +269,12 @@ impl World {
         if self.data.pomodoro.place.open {
             open.push(Win::Pomodoro);
         }
+        if self.data.today_place.open {
+            open.push(Win::Today);
+        }
+        if self.quick_place.open {
+            open.push(Win::Quick);
+        }
         open.extend(
             self.data
                 .notes
@@ -247,13 +289,16 @@ impl World {
         match win {
             Win::Board => Some(&mut self.data.board_place),
             Win::Pomodoro => Some(&mut self.data.pomodoro.place),
+            Win::Today => Some(&mut self.data.today_place),
+            Win::Quick => Some(&mut self.quick_place),
             Win::Note(id) => self.data.note_mut(id).map(|n| &mut n.place),
         }
     }
 
     pub fn look(&self, win: Win) -> &Look {
         match win {
-            Win::Board => &self.data.board_look,
+            Win::Board | Win::Quick => &self.data.board_look,
+            Win::Today => &self.data.today_look,
             Win::Pomodoro => &self.data.pomodoro.look,
             Win::Note(id) => self.data.note(id).map_or(&self.data.new_look, |n| &n.look),
         }
@@ -263,6 +308,7 @@ impl World {
         match target {
             Target::Board => Some(&mut self.data.board_look),
             Target::Pomodoro => Some(&mut self.data.pomodoro.look),
+            Target::Today => Some(&mut self.data.today_look),
             Target::NewNotes => Some(&mut self.data.new_look),
             Target::Note(id) => self.data.note_mut(id).map(|n| &mut n.look),
         }
@@ -337,7 +383,7 @@ impl World {
         [x, y]
     }
 
-    pub fn add_lines(&mut self, note: Option<u64>, text: &str, marks: &Marks) {
+    pub fn add_lines(&mut self, win: Win, note: Option<u64>, text: &str, marks: &Marks) {
         let lines: Vec<Line> = lines(text, marks)
             .into_iter()
             .filter(|line| !line.text.is_empty())
@@ -357,15 +403,29 @@ impl World {
             }
             id
         });
-        for line in lines {
-            self.data.add_line(note, None, line, now());
+        let stamp = now();
+        let today = when::day_of(stamp);
+        let literal = std::mem::take(&mut self.live(win).literal);
+        for mut line in lines {
+            let mut plan = when::Plan::default();
+            if !literal {
+                let (end, heard) = when::read(&line.text, when::local(stamp));
+                plan = heard;
+                line.text.truncate(end);
+                line.marks = line.marks.cut(0..line.text.chars().count());
+            }
+            let added = self.data.add_line(note, None, line, stamp);
+            if let Some(task) = added.and_then(|id| self.data.task_mut(id)) {
+                task.follow(&plan, stamp);
+                task.today = (win == Win::Today).then_some(today);
+            }
         }
     }
 
     pub fn surprise(&self) -> Look {
         let seed = now() as u64;
         let any = |n: u64| {
-            let themes = &self.skins.themes;
+            let themes: Vec<_> = self.skins.open_themes().collect();
             themes[dice(seed + n) as usize % themes.len()].id.clone()
         };
         let some = |n: u64| (dice(seed + 50 + n) % 3 == 0).then(|| any(n));
@@ -392,12 +452,12 @@ impl World {
         let Some(item) = self.data.task_mut(task) else {
             return;
         };
-        if item.done.take().is_some() {
-            item.tidied = false;
+        if item.done.is_some() {
+            self.data.unfinish(task);
             self.live(win).ticked.remove(&task);
             return;
         }
-        item.done = Some(stamp);
+        self.data.finish(task, stamp);
         if self.data.pomodoro.task == Some(task) {
             self.data.pomodoro.task = None;
         }
@@ -507,7 +567,12 @@ impl World {
     }
 
     pub fn dress_everything(&mut self, look: &Look, time: f64) {
-        let mut targets = vec![Target::Board, Target::Pomodoro, Target::NewNotes];
+        let mut targets = vec![
+            Target::Board,
+            Target::Pomodoro,
+            Target::Today,
+            Target::NewNotes,
+        ];
         targets.extend(self.data.notes.iter().map(|n| Target::Note(n.id)));
         let mut old = Vec::new();
         for target in targets {
@@ -523,7 +588,159 @@ impl World {
         self.open(Win::Pomodoro);
     }
 
+    pub fn answer(&mut self, ask: &str) {
+        match ask {
+            "add" => self.ask_quickly(),
+            "today" => self.open(Win::Today),
+            "pomodoro" => self.open(Win::Pomodoro),
+            "quit" => self.quit = true,
+            _ => self.open(Win::Board),
+        }
+    }
+
+    pub fn ask_quickly(&mut self) {
+        if self.quick_place.open {
+            self.quick_place.open = false;
+            return;
+        }
+        let size = [520.0, 124.0];
+        let pos = platform::main_screen()
+            .map(|[wide, tall]| [(wide - size[0]) / 2.0, (tall * 0.24).round()]);
+        self.quick_place = Place {
+            pos,
+            size,
+            on_top: true,
+            ..Place::default()
+        };
+        self.quick_note = None;
+        self.live(Win::Quick).focus_draft = true;
+        self.open(Win::Quick);
+    }
+
+    fn mark_touched(&mut self) {
+        let stamp = now();
+        for note in &mut self.data.notes {
+            let before = self.saved.notes.iter().find(|n| n.id == note.id);
+            if note.touched == 0 || before.is_none_or(|before| !note.same_work(before)) {
+                note.touched = stamp;
+            }
+        }
+    }
+
+    pub fn count_finished(&mut self) {
+        let finished = self.data.finished();
+        if finished <= self.data.best {
+            return;
+        }
+        let won: Vec<_> = self
+            .skins
+            .themes
+            .iter()
+            .filter(|t| t.spec.unlock > self.data.best && t.spec.unlock <= finished)
+            .map(|t| (t.id.clone(), t.spec.name.clone()))
+            .collect();
+        self.data.best = finished;
+        self.skins.earned = finished;
+        if let Some((id, _)) = won.last() {
+            let names: Vec<_> = won.iter().map(|(_, name)| name.as_str()).collect();
+            self.news = Some((id.clone(), names.join(" and ")));
+        }
+    }
+
+    pub fn ring(&mut self, time: f64) -> bool {
+        let stamp = now();
+        let mut rang = Vec::new();
+        for note in &mut self.data.notes {
+            for task in &mut note.tasks {
+                if task.wants_to_ring(stamp) {
+                    (task.rung, task.ringing, task.snooze) = (true, true, None);
+                    note.place.open = true;
+                    rang.push(Win::Note(note.id));
+                }
+            }
+        }
+        rang.dedup();
+        for win in &rang {
+            let live = self.live(*win);
+            live.gentle = !live.shown;
+            live.shake_soon = true;
+            live.menu = false;
+            live.details = None;
+            live.cheer = Some((time + 6.0, "Oi!".into()));
+        }
+        if !rang.is_empty() && self.data.settings.sound {
+            platform::alarm();
+        }
+        self.rang.extend(&rang);
+        !rang.is_empty()
+    }
+
+    pub fn ringing(&self, win: Win) -> Option<&Task> {
+        let Win::Note(id) = win else {
+            return None;
+        };
+        let tasks = &self.data.note(id)?.tasks;
+        tasks.iter().find(|t| t.ringing && t.open())
+    }
+
+    pub fn wild(&self, win: Win) -> u8 {
+        match win {
+            Win::Note(id) if self.data.settings.wild => {
+                self.data.note(id).map_or(0, |note| note.wild(now()))
+            }
+            _ => 0,
+        }
+    }
+
+    pub fn new_day(&mut self) {
+        let today = when::day_of(now());
+        let before = std::mem::replace(&mut self.data.last_day, today);
+        if before == today {
+            return;
+        }
+        for task in self.data.notes.iter_mut().flat_map(|n| &mut n.tasks) {
+            if task.next.is_some() && task.done.is_some_and(|at| when::day_of(at) < today) {
+                task.tidied = true;
+            }
+        }
+        self.data.focus_days.retain(|(day, _)| *day > today - 800);
+        let used = self.data.today_place.pos.is_some();
+        if used && self.data.settings.morning {
+            let live = self.live(Win::Today);
+            live.gentle = !live.shown;
+            live.picking = true;
+            self.data.today_place.open = true;
+            self.rang.push(Win::Today);
+        }
+    }
+
+    pub fn count_focus(&mut self) {
+        let stamp = now();
+        let pomo = &self.data.pomodoro;
+        let running = pomo.phase == Phase::Focus && pomo.ends.is_some();
+        let (task, ends) = (pomo.task, pomo.ends.unwrap_or(stamp));
+        let Some((since, on)) = self.focus_since else {
+            self.focus_since = running.then_some((stamp, task));
+            return;
+        };
+        let upto = stamp.min(ends);
+        if running && on == task && upto - since < 60_000 && ends > stamp {
+            return;
+        }
+        let spent = (upto - since).clamp(0, self.data.pomodoro.length(Phase::Focus));
+        if let Some(task) = on.and_then(|id| self.data.task_mut(id)) {
+            task.spent += spent;
+        }
+        let today = when::day_of(stamp);
+        match self.data.focus_days.last_mut() {
+            Some((day, total)) if *day == today => *total += spent,
+            _ => self.data.focus_days.push((today, spent)),
+        }
+        self.focus_since = (running && ends > stamp).then_some((stamp, task));
+    }
+
     pub fn run_pomodoro(&mut self) -> bool {
+        self.count_focus();
         let Some(over) = self.data.pomodoro.finish_if_due(now()) else {
             return false;
         };

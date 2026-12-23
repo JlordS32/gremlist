@@ -33,15 +33,15 @@ pub enum Opened {
 }
 
 impl Store {
-    pub fn open() -> io::Result<Opened> {
-        Self::open_in(home())
+    pub fn open(ask: &str) -> io::Result<Opened> {
+        Self::open_in(home(), ask)
     }
 
-    fn open_in(folder: PathBuf) -> io::Result<Opened> {
+    fn open_in(folder: PathBuf, ask: &str) -> io::Result<Opened> {
         fs::create_dir_all(folder.join("themes"))?;
         let lock = File::create(folder.join("running.lock"))?;
         if let Err(fs::TryLockError::WouldBlock) = lock.try_lock() {
-            fs::write(folder.join("show"), "")?;
+            fs::write(folder.join("show"), ask)?;
             return Ok(Opened::AlreadyRunning);
         }
         let _ = fs::remove_file(folder.join("show"));
@@ -51,8 +51,10 @@ impl Store {
         }))
     }
 
-    pub fn asked_to_show(&self) -> bool {
-        fs::remove_file(self.folder.join("show")).is_ok()
+    pub fn asked_to_show(&self) -> Option<String> {
+        let file = self.folder.join("show");
+        let ask = fs::read_to_string(&file).ok()?;
+        fs::remove_file(file).ok().map(|()| ask)
     }
 
     pub fn load(&self) -> io::Result<Loaded> {
@@ -133,7 +135,7 @@ mod tests {
     fn fresh(name: &str) -> (PathBuf, Store) {
         let folder = env::temp_dir().join(format!("gremlist-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
-        let Opened::Ready(store) = Store::open_in(folder.clone()).unwrap() else {
+        let Opened::Ready(store) = Store::open_in(folder.clone(), "").unwrap() else {
             panic!("locked")
         };
         (folder, store)
@@ -191,10 +193,10 @@ mod tests {
     fn a_second_copy_asks_the_first_to_show_itself() {
         let (folder, store) = fresh("twice");
         assert!(matches!(
-            Store::open_in(folder).unwrap(),
+            Store::open_in(folder, "add").unwrap(),
             Opened::AlreadyRunning
         ));
-        assert!(store.asked_to_show());
-        assert!(!store.asked_to_show());
+        assert_eq!(store.asked_to_show().as_deref(), Some("add"));
+        assert!(store.asked_to_show().is_none());
     }
 }

@@ -18,15 +18,15 @@ pub fn day(stamp: i64) -> NaiveDate {
 }
 
 #[derive(Debug, PartialEq)]
-struct Totals {
-    today: usize,
+pub struct Totals {
+    pub today: usize,
     week: usize,
     all: usize,
-    streak: usize,
+    pub streak: usize,
     days: Vec<(NaiveDate, usize)>,
 }
 
-fn add_up(done: &[NaiveDate], today: NaiveDate) -> Totals {
+pub fn add_up(done: &[NaiveDate], today: NaiveDate) -> Totals {
     let on = |date: NaiveDate| done.iter().filter(|d| **d == date).count();
     let ago = |days: u64| today - Days::new(days);
     let monday = ago(u64::from(today.weekday().num_days_from_monday()));
@@ -76,10 +76,10 @@ pub fn show(ui: &mut Ui, world: &World, dress: &Dress) {
         ui,
         dress,
         &[
-            (totals.today, "Today"),
-            (totals.week, "This week"),
-            (totals.all, "All time"),
-            (totals.streak, streak),
+            (totals.today.to_string(), "Today"),
+            (totals.week.to_string(), "This week"),
+            (totals.all.to_string(), "All time"),
+            (totals.streak.to_string(), streak),
         ],
     );
     ui.add_space(12.0);
@@ -112,11 +112,15 @@ pub fn show(ui: &mut Ui, world: &World, dress: &Dress) {
     }
 }
 
-fn tiles(ui: &mut Ui, dress: &Dress, list: &[(usize, &str)]) {
+pub fn tiles(ui: &mut Ui, dress: &Dress, list: &[(String, &str)]) {
     let ink = dress.palette.panel_ink;
     let faint = dress.palette.panel.lerp_to_gamma(ink, 0.7);
     let gap = 8.0;
-    let columns = if ui.available_width() < 420.0 { 2 } else { 4 };
+    let columns = if ui.available_width() < 420.0 {
+        2
+    } else {
+        list.len()
+    };
     let wide = (ui.available_width() - gap * (columns - 1) as f32) / columns as f32;
     let (big, small) = (dress.font(1.9), dress.font(0.85));
     let tall = (big.size * 1.3 + small.size * 1.3 + 18.0).round();
@@ -127,7 +131,7 @@ fn tiles(ui: &mut Ui, dress: &Dress, list: &[(usize, &str)]) {
             let left = area.left() + i as f32 * (wide + gap);
             let rect = Rect::from_min_size(pos2(left, area.top()), vec2(wide, tall));
             dress.block(ui.painter(), rect, 2.0, ink.gamma_multiply(0.08));
-            let number = one_line(ui, &value.to_string(), big.clone(), ink, wide - 20.0);
+            let number = one_line(ui, value, big.clone(), ink, wide - 20.0);
             let words = one_line(ui, name, small.clone(), faint, wide - 20.0);
             let at = rect.min + vec2(10.0, 8.0);
             let under = pos2(at.x, rect.bottom() - 8.0 - words.size().y);
@@ -203,7 +207,7 @@ fn chart(ui: &mut Ui, dress: &Dress, days: &[(NaiveDate, usize)]) {
     );
 }
 
-fn meter(ui: &mut Ui, dress: &Dress, name: &str, done: usize, all: usize) {
+pub fn meter(ui: &mut Ui, dress: &Dress, name: &str, done: usize, all: usize) {
     let palette = &dress.palette;
     let ink = palette.panel_ink;
     let faint = palette.panel.lerp_to_gamma(ink, 0.7);

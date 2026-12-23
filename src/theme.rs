@@ -87,6 +87,8 @@ pub struct Spec {
     #[serde(default)]
     pub smooth: bool,
     #[serde(default)]
+    pub unlock: usize,
+    #[serde(default)]
     pub frame: FrameSpec,
     #[serde(default)]
     pub critter: CritterSpec,

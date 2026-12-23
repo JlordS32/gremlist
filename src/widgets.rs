@@ -4,6 +4,7 @@ use eframe::egui::{
 };
 
 use crate::{
+    rows::Ink,
     skin::{Dress, readable},
     smooth,
 };
@@ -25,6 +26,9 @@ pub enum Icon {
     Pause,
     Skip,
     Minus,
+    Sun,
+    Gear,
+    Search,
     Next,
 }
 
@@ -175,6 +179,35 @@ pub fn button(ui: &mut Ui, dress: &Dress, button: Button) -> Response {
     }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, button.text));
     response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+pub fn pill(
+    ui: &mut Ui,
+    dress: &Dress,
+    ink: &Ink,
+    icon: Option<Icon>,
+    text: &str,
+    lit: bool,
+) -> bool {
+    let fill = if lit {
+        dress.palette.accent
+    } else {
+        ink.back.lerp_to_gamma(ink.text, 0.12)
+    };
+    let ink = if lit { on(fill) } else { ink.text };
+    let wide = false;
+    button(
+        ui,
+        dress,
+        Button {
+            text,
+            icon,
+            fill,
+            ink,
+            wide,
+        },
+    )
+    .clicked()
 }
 
 pub fn on(fill: Color32) -> Color32 {

@@ -16,6 +16,7 @@ pub struct Walker<'a> {
     pub px: f32,
     pub speed: f32,
     pub cheering: bool,
+    pub tint: Color32,
 }
 
 impl Walker<'_> {
@@ -56,7 +57,7 @@ impl Walker<'_> {
         let y = floor - size.y + self.spec.sink as f32 * self.px + bob - hop;
         let flip = end < start;
         self.sheet
-            .paint(painter, frame, pos2(x, y), self.px, flip, Color32::WHITE)
+            .paint(painter, frame, pos2(x, y), self.px, flip, self.tint)
     }
 }
 

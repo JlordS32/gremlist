@@ -4,7 +4,9 @@ Gremlist is one Rust program built on [egui](https://github.com/emilk/egui). Rep
 
 ## Windows
 
-egui ties a program's life to one main window. Ours is a hidden 1 x 1 window far off screen (`app.rs`). The dashboard, the pomodoro and every note are separate "deferred viewports", so each one redraws by itself and any of them can be closed. The hidden window wakes twice a second to save, run the pomodoro and open or close windows. When none are left, the program ends.
+egui ties a program's life to one main window. Ours is a hidden 1 x 1 window far off screen (`app.rs`). The dashboard, the pomodoro and every note are separate "deferred viewports", so each one redraws by itself and any of them can be closed. The hidden window wakes twice a second to save, run the pomodoro and open or close windows. On Windows it then waits in the tray, unless Settings says otherwise. Elsewhere the program ends when no window is left.
+
+Windows that open because of a reminder, or in the morning, are created inactive so they never take the keyboard.
 
 All windows share one `World` behind a lock. They all run on the same thread, so the lock is never contended.
 
@@ -26,8 +28,13 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `marks.rs` | Which letters are bold, italic, underlined or struck, and how that follows an edit |
 | `styling.rs` | Draws styled text, the bar at the bottom of a note, and its keys |
 | `stats.rs` | The Progress page |
+| `when.rs` | Dates, repeats, and reading them from typed words |
+| `details.rs` | The details of one task, and the line showing what was understood |
+| `today.rs`, `quick.rs`, `review.rs`, `settings.rs` | The Today note, quick add, the Review page, the Settings page |
+| `feral.rs` | Moss, web, teeth and fading on neglected notes |
+| `tray.rs` | Windows only: the tray icon and the shortcut |
 | `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
-| `platform.rs` | Windows only: starting with Windows, screen size, the sound |
+| `platform.rs` | Windows only: starting with Windows, screen size, the sounds |
 | `build.rs` | Packs `art/themes` into the program and makes the icon |
 
 ## Text
@@ -35,6 +42,22 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 A row is a `Task`. One marked `plain` is a block of text that may hold several lines. `marks` lists runs of letters and their style as `[count, style]`, where style adds up 1 for bold, 2 for italic, 4 for underline and 8 for strikethrough. After each edit the old and new text are compared around the cursor, so styles stay on their letters.
 
 Atkinson has a real bold font. The other fonts have none, so their bold letters are drawn twice, one point apart.
+
+## Dates and reminders
+
+`when.rs` takes the longest run of words at the end of a task that reads completely as dates, times, repeats and marks, and always leaves at least one word. A due date is a day number and an optional minute of the day, in local time, so it does not move when the time zone changes.
+
+A task has `rung` once it has gone off, `ringing` until someone answers, and `snooze` for a later try. Setting a date that has already passed marks it as rung, so nothing goes off while you type.
+
+Finishing a repeating task adds a copy with the next date, marked `asleep`, and remembers its id in `next`. `new_day` in `world.rs` runs once a day: it tidies finished repeats and opens Today.
+
+`touched` on a note is the last time its tasks changed. `World::mark_touched` compares each note with the saved copy, so no screen has to remember to set it.
+
+`best` is the most tasks ever finished and decides which looks are open. A look asks for a number with `unlock` in its `theme.json`.
+
+## The tray and the shortcut
+
+Both need a window that gets messages, so `tray.rs` runs a hidden one on its own thread. It sends one word, such as `add`, to the main thread and wakes it. `World::answer` acts on it, and so does a second copy of Gremlist started with `--add` or `--today`, which leaves the word in the `show` file.
 
 ## Saving
 
@@ -56,7 +79,7 @@ A saved look with no theme or movement written down reads as Plain and Lively, t
 
 ## Tests
 
-`cargo test` covers the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, mixing smooth and pixel looks, and text contrast across colour settings.
+`cargo test` covers reading dates, repeats, reminders, neglect, the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, mixing smooth and pixel looks, and text contrast across colour settings.
 
 ## Checking it on real Windows
 

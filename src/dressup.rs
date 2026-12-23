@@ -100,6 +100,7 @@ fn who(ui: &mut Ui, world: &mut World, dress: &Dress) {
     let mut targets = vec![
         (Target::Board, "Dashboard".to_owned()),
         (Target::Pomodoro, "Pomodoro".to_owned()),
+        (Target::Today, "Today".to_owned()),
         (Target::NewNotes, "New notes".to_owned()),
     ];
     targets.extend(world.data.notes.iter().map(|n| {
@@ -282,6 +283,7 @@ fn walker<'a>(dress: &'a Dress, sheet: &'a Sheet, slow: bool) -> Walker<'a> {
         px: dress.px,
         speed: dress.speed() * if slow { 0.8 } else { 1.0 },
         cheering: false,
+        tint: Color32::WHITE,
     }
 }
 
@@ -289,12 +291,13 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
     let ink = dress.palette.panel_ink;
     ui.add_space(8.0);
     label(ui, dress, "Looks", 1.1, ink);
-    let all: Vec<_> = world
+    let mut all: Vec<_> = world
         .skins
         .themes
         .iter()
-        .map(|t| (t.id.clone(), t.spec.name.clone()))
+        .map(|t| (t.id.clone(), t.spec.name.clone(), t.spec.unlock))
         .collect();
+    all.sort_by_key(|(_, _, unlock)| *unlock);
     let wide = 104.0;
     let columns = ((ui.available_width() + 6.0) / (wide + 6.0))
         .floor()
@@ -302,9 +305,13 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
     egui::Grid::new("gallery")
         .spacing(vec2(6.0, 6.0))
         .show(ui, |ui| {
-            for (i, (id, name)) in all.iter().enumerate() {
+            for (i, (id, name, unlock)) in all.iter().enumerate() {
+                let open = *unlock <= world.data.best;
+                let missing = unlock.saturating_sub(world.data.finished());
                 let small = Look {
                     pixel: 1,
+                    strength: if open { 1.0 } else { 0.0 },
+                    light: if open { 0.0 } else { -0.78 },
                     ..Look::of(id)
                 };
                 let theirs = world.skins.dress(ui.ctx(), &small);
@@ -321,13 +328,21 @@ fn gallery(ui: &mut Ui, world: &mut World, dress: &Dress, look: &mut Look) {
                 };
                 gallery_card(ui.painter(), dress, rect, strength, chosen);
                 thumbnail(ui.painter(), &theirs, rect);
-                let words = one_line(ui, name, dress.font(0.85), ink, wide - 8.0);
+                let caption = if open {
+                    name.clone()
+                } else {
+                    format!("{missing} to go")
+                };
+                let words = one_line(ui, &caption, dress.font(0.85), ink, wide - 8.0);
                 let at = egui::pos2(
                     rect.center().x - words.size().x / 2.0,
                     rect.bottom() - words.size().y - 4.0,
                 );
                 ui.painter().galley(at, words, ink);
-                if response
+                if !open {
+                    let tip = format!("Finish {missing} more tasks to win this look");
+                    response.on_hover_text(tip);
+                } else if response
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                 {
@@ -399,8 +414,7 @@ fn mixing(ui: &mut Ui, world: &World, dress: &Dress, look: &mut Look, target: Ta
     label(ui, dress, "Mix and match", 1.1, ink);
     let themes: Vec<_> = world
         .skins
-        .themes
-        .iter()
+        .open_themes()
         .map(|t| (t.id.clone(), t.spec.name.clone()))
         .collect();
     let fonts: Vec<_> = FONTS
