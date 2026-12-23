@@ -1,0 +1,82 @@
+{
+  "name": "Toast",
+  "font": "patrick",
+  "frame": {
+    "frames": 6,
+    "fps": 4,
+    "slice": [
+      20,
+      27,
+      20,
+      17
+    ],
+    "bar": [
+      6,
+      8,
+      6,
+      13
+    ],
+    "body": [
+      8,
+      29,
+      8,
+      11
+    ]
+  },
+  "critter": {
+    "frames": 10,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      2
+    ],
+    "fps": 5,
+    "sink": 7,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "rise",
+    "count": 3
+  },
+  "colors": {
+    "paper": "#fce9b6",
+    "ink": "#45260d",
+    "faint": "#8d6732",
+    "accent": "#c23a2b",
+    "bar_ink": "#5a3206",
+    "sky": "#3b2417",
+    "sky_ink": "#ffeec4",
+    "panel": "#5c3a22",
+    "panel_ink": "#ffeec4"
+  },
+  "words": {
+    "title": "Name this slice",
+    "task": "What's on your plate?",
+    "empty": "Crumbs only.",
+    "done": "Eaten",
+    "cheers": [
+      "Yum!",
+      "Toasted!",
+      "Butter believe it"
+    ],
+    "focus": "Now toasting",
+    "rest": "Butter break"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "name": "Quest",
+  "font": "jersey",
+  "frame": {
+    "frames": 6,
+    "fps": 4,
+    "slice": [
+      16,
+      26,
+      16,
+      19
+    ],
+    "bar": [
+      6,
+      8,
+      6,
+      13
+    ],
+    "body": [
+      7,
+      27,
+      7,
+      16
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 6,
+    "sink": 5,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "twinkle",
+    "count": 5
+  },
+  "colors": {
+    "paper": "#1d2a5e",
+    "ink": "#f6f3e2",
+    "faint": "#9fabdf",
+    "accent": "#ffd23f",
+    "bar_ink": "#ffe9a8",
+    "sky": "#101634",
+    "sky_ink": "#f6f3e2",
+    "panel": "#2b2350",
+    "panel_ink": "#ffe9a8"
+  },
+  "words": {
+    "title": "Name your quest",
+    "task": "What is thy next deed?",
+    "empty": "The realm is at peace.",
+    "done": "Slain",
+    "cheers": [
+      "Quest complete!",
+      "+100 XP",
+      "Level up!"
+    ],
+    "focus": "Into battle",
+    "rest": "Rest at the inn"
+  }
+}

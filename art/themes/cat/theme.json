@@ -1,0 +1,82 @@
+{
+  "name": "Cat",
+  "font": "jersey",
+  "frame": {
+    "frames": 8,
+    "fps": 5,
+    "slice": [
+      20,
+      36,
+      20,
+      24
+    ],
+    "bar": [
+      8,
+      16,
+      12,
+      13
+    ],
+    "body": [
+      9,
+      37,
+      15,
+      13
+    ]
+  },
+  "critter": {
+    "frames": 11,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      3
+    ],
+    "fps": 5,
+    "sink": 10,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "drift",
+    "count": 3
+  },
+  "colors": {
+    "paper": "#fff1e0",
+    "ink": "#35222e",
+    "faint": "#93707a",
+    "accent": "#e8557e",
+    "bar_ink": "#ffe3ec",
+    "sky": "#2a2238",
+    "sky_ink": "#f8ecff",
+    "panel": "#43365a",
+    "panel_ink": "#f8ecff"
+  },
+  "words": {
+    "title": "Name this nap spot",
+    "task": "Hooman, do what?",
+    "empty": "Time for a nap.",
+    "done": "Knocked off",
+    "cheers": [
+      "Purrfect!",
+      "Meow!",
+      "Yeet!"
+    ],
+    "focus": "Hooman works",
+    "rest": "Mandatory nap"
+  }
+}

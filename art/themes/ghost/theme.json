@@ -1,0 +1,82 @@
+{
+  "name": "Ghost",
+  "font": "jersey",
+  "frame": {
+    "frames": 8,
+    "fps": 6,
+    "slice": [
+      20,
+      29,
+      20,
+      15
+    ],
+    "bar": [
+      7,
+      15,
+      7,
+      12
+    ],
+    "body": [
+      8,
+      30,
+      8,
+      13
+    ]
+  },
+  "critter": {
+    "frames": 10,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      2
+    ],
+    "fps": 5,
+    "sink": 1,
+    "floats": true
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "rise",
+    "count": 6
+  },
+  "colors": {
+    "paper": "#e8ebff",
+    "ink": "#23203a",
+    "faint": "#716e98",
+    "accent": "#7a4dff",
+    "bar_ink": "#3a2f6b",
+    "sky": "#141230",
+    "sky_ink": "#e8ecff",
+    "panel": "#252150",
+    "panel_ink": "#e8ecff"
+  },
+  "words": {
+    "title": "Name this haunting",
+    "task": "What still haunts you?",
+    "empty": "Nothing here. Suspicious.",
+    "done": "At peace",
+    "cheers": [
+      "Boo-tiful",
+      "Exorcised",
+      "Rest in peace"
+    ],
+    "focus": "Haunting hour",
+    "rest": "Back to the crypt"
+  }
+}

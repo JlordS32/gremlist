@@ -1,0 +1,82 @@
+{
+  "name": "Cursed Tome",
+  "font": "patrick",
+  "frame": {
+    "frames": 8,
+    "fps": 5,
+    "slice": [
+      20,
+      30,
+      20,
+      27
+    ],
+    "bar": [
+      7,
+      14,
+      7,
+      13
+    ],
+    "body": [
+      8,
+      30,
+      8,
+      24
+    ]
+  },
+  "critter": {
+    "frames": 10,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      2
+    ],
+    "fps": 5,
+    "sink": 8,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 4,
+    "motion": "drift",
+    "count": 4
+  },
+  "colors": {
+    "paper": "#e2d3a8",
+    "ink": "#2b0c1e",
+    "faint": "#80585a",
+    "accent": "#a01848",
+    "bar_ink": "#ffe6b8",
+    "sky": "#190a1c",
+    "sky_ink": "#f4e4bc",
+    "panel": "#47172f",
+    "panel_ink": "#f4e4bc"
+  },
+  "words": {
+    "title": "Speak its true name",
+    "task": "What must be fed?",
+    "empty": "It hungers.",
+    "done": "Devoured",
+    "cheers": [
+      "DELICIOUS",
+      "MORE.",
+      "The void thanks you"
+    ],
+    "focus": "The ritual",
+    "rest": "It slumbers"
+  }
+}

@@ -1,0 +1,47 @@
+# How it works
+
+Gremlist is one Rust program built on [egui](https://github.com/emilk/egui). Repository rule: no comments in the code. Names say what the code does and these pages hold the explanations.
+
+## Windows
+
+egui ties a program's life to one main window. Ours is a hidden 1 x 1 window far off screen (`app.rs`). The dashboard, the pomodoro and every note are separate "deferred viewports", so each one redraws by itself and any of them can be closed. The hidden window wakes twice a second to save, run the pomodoro and open or close windows. When none are left, the program ends.
+
+All windows share one `World` behind a lock. They all run on the same thread, so the lock is never contended.
+
+Vertical sync is off on purpose. With it on, every open note would wait for the screen in turn. Redraws are paced by timers in `alive.rs::keep_moving` instead: about 9 a second when lively, none when a look is set to Still.
+
+## Files
+
+| File | Job |
+| --- | --- |
+| `model.rs` | Notes, tasks, looks and pomodoro rules. No drawing |
+| `store.rs` | Saving, the backup, and letting only one copy run |
+| `world.rs` | Shared state and everything a click can do |
+| `theme.rs` | Reads and checks looks, built in or home made |
+| `skin.rs` | Turns a look into textures, colours and fonts |
+| `alive.rs` | Creatures, floating bits, sparks |
+| `widgets.rs` | Buttons, icons, dragging and resizing |
+| `rows.rs` | Task rows, the add row and the undo bar |
+| `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
+| `platform.rs` | Windows only: starting with Windows, screen size, the sound |
+| `build.rs` | Packs `art/themes` into the program and makes the icon |
+
+## Saving
+
+`World` keeps the last saved copy and compares once a second. A save writes a new file and then swaps it in, so a crash cannot leave half a file.
+
+A second copy of Gremlist cannot get the lock on `running.lock`. It leaves a file called `show` and exits, and the first copy opens its dashboard.
+
+## Art
+
+Everything under `art/themes`, and the icons, is made by `python3 art/make.py`, which needs Pillow. Change the scripts, not the pictures. The format is in [looks](looks.md).
+
+Notes are drawn at a whole number of screen pixels for each art pixel, and shrink to a whole number of repeats of the frame, so pixels are always square and nothing is cut.
+
+## Tests
+
+`cargo test` covers the pomodoro rules, splitting and pasting tasks, saving and recovering, every built-in look, and text contrast across colour settings.
+
+## Releases
+
+Raise the version in `Cargo.toml` and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the zip.

@@ -1,0 +1,82 @@
+{
+  "name": "Slime",
+  "font": "patrick",
+  "frame": {
+    "frames": 8,
+    "fps": 6,
+    "slice": [
+      20,
+      32,
+      20,
+      16
+    ],
+    "bar": [
+      6,
+      8,
+      6,
+      13
+    ],
+    "body": [
+      8,
+      32,
+      8,
+      13
+    ]
+  },
+  "critter": {
+    "frames": 10,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      2
+    ],
+    "fps": 5,
+    "sink": 5,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "rise",
+    "count": 6
+  },
+  "colors": {
+    "paper": "#e9f9c9",
+    "ink": "#173019",
+    "faint": "#56764a",
+    "accent": "#2f9e2c",
+    "bar_ink": "#0e2a10",
+    "sky": "#0e1d14",
+    "sky_ink": "#e4ffd0",
+    "panel": "#1b3a20",
+    "panel_ink": "#e4ffd0"
+  },
+  "words": {
+    "title": "Name this ooze",
+    "task": "What's festering?",
+    "empty": "Squeaky clean. Gross.",
+    "done": "Dissolved",
+    "cheers": [
+      "Splat!",
+      "Gloop!",
+      "Delicious"
+    ],
+    "focus": "Ooze mode",
+    "rest": "Go flop"
+  }
+}

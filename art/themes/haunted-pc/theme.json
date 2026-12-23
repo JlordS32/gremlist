@@ -1,0 +1,82 @@
+{
+  "name": "Haunted PC",
+  "font": "vt323",
+  "frame": {
+    "frames": 8,
+    "fps": 5,
+    "slice": [
+      20,
+      24,
+      20,
+      17
+    ],
+    "bar": [
+      20,
+      4,
+      4,
+      15
+    ],
+    "body": [
+      7,
+      23,
+      7,
+      19
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 5,
+    "sink": 1,
+    "floats": true
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 4,
+    "motion": "drift",
+    "count": 4
+  },
+  "colors": {
+    "paper": "#f1efe2",
+    "ink": "#141418",
+    "faint": "#69665c",
+    "accent": "#8a2be2",
+    "bar_ink": "#ffffff",
+    "sky": "#008080",
+    "sky_ink": "#ffffff",
+    "panel": "#c0c0c0",
+    "panel_ink": "#10102a"
+  },
+  "words": {
+    "title": "Untitled - Cursed",
+    "task": "C:\\> what next_",
+    "empty": "0 file(s) found. Or are they?",
+    "done": "Deleted",
+    "cheers": [
+      "OK",
+      "It knows.",
+      "Illegal operation"
+    ],
+    "focus": "Do not turn off",
+    "rest": "Screensaver time"
+  }
+}

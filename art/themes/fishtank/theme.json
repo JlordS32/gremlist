@@ -1,0 +1,82 @@
+{
+  "name": "Fish Tank",
+  "font": "patrick",
+  "frame": {
+    "frames": 8,
+    "fps": 5,
+    "slice": [
+      20,
+      25,
+      20,
+      23
+    ],
+    "bar": [
+      6,
+      4,
+      6,
+      13
+    ],
+    "body": [
+      7,
+      26,
+      7,
+      22
+    ]
+  },
+  "critter": {
+    "frames": 10,
+    "idle": [
+      0,
+      4
+    ],
+    "walk": [
+      4,
+      4
+    ],
+    "cheer": [
+      8,
+      2
+    ],
+    "fps": 5,
+    "sink": 4,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "swim",
+    "count": 4
+  },
+  "colors": {
+    "paper": "#0d4766",
+    "ink": "#effdff",
+    "faint": "#8cc4d6",
+    "accent": "#ff9f43",
+    "bar_ink": "#d6fbff",
+    "sky": "#06263c",
+    "sky_ink": "#e4fbff",
+    "panel": "#0d4766",
+    "panel_ink": "#effdff"
+  },
+  "words": {
+    "title": "Name your tank",
+    "task": "What's swimming about?",
+    "empty": "Just water.",
+    "done": "Gone fishing",
+    "cheers": [
+      "Blub!",
+      "Splish!",
+      "Fin-ished"
+    ],
+    "focus": "Deep dive",
+    "rest": "Come up for air"
+  }
+}

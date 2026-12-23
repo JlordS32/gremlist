@@ -1,0 +1,82 @@
+{
+  "name": "Plain",
+  "font": "atkinson",
+  "frame": {
+    "frames": 1,
+    "fps": 1,
+    "slice": [
+      12,
+      18,
+      12,
+      12
+    ],
+    "bar": [
+      3,
+      3,
+      3,
+      13
+    ],
+    "body": [
+      5,
+      20,
+      5,
+      7
+    ]
+  },
+  "critter": {
+    "frames": 8,
+    "idle": [
+      0,
+      2
+    ],
+    "walk": [
+      2,
+      4
+    ],
+    "cheer": [
+      6,
+      2
+    ],
+    "fps": 5,
+    "sink": 2,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 3
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 2,
+    "motion": "drift",
+    "count": 0
+  },
+  "colors": {
+    "paper": "#262b27",
+    "ink": "#eef4ea",
+    "faint": "#9aa89a",
+    "accent": "#6fd06a",
+    "bar_ink": "#102414",
+    "sky": "#161b18",
+    "sky_ink": "#e4eee0",
+    "panel": "#242b26",
+    "panel_ink": "#e4eee0"
+  },
+  "words": {
+    "title": "New list",
+    "task": "What needs doing?",
+    "empty": "All clear.",
+    "done": "Done",
+    "cheers": [
+      "Nice one",
+      "Done and done",
+      "Ticked"
+    ],
+    "focus": "Focus",
+    "rest": "Snack break"
+  }
+}

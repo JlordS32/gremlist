@@ -1,0 +1,70 @@
+# Guide
+
+## Sticky notes
+
+Each note is its own window. Drag it by the top bar or by its creature. Resize it from the sides, the bottom or the bottom right corner.
+
+| Do this | To |
+| --- | --- |
+| Press + or Ctrl+N | Open a new note |
+| Type in the last row and press Enter | Add a task |
+| Press Enter inside a task | Split it in two |
+| Press Backspace in an empty task | Remove it |
+| Paste several lines | Add one task for each line |
+| Click a tick box | Finish a task, or bring it back |
+| Drag a tick box up or down | Move the task |
+| Point at a task | Show the pomodoro and delete buttons |
+| Click the creature | Cheer it up |
+| Press X | Put the note away. It stays in the dashboard |
+
+The three dots open the note's menu: stay on top, dress up, pomodoro, all my tasks, clear finished, and delete.
+
+Clearing finished tasks only hides them from the note. They stay in the dashboard under Done.
+
+## Dashboard
+
+Everything lists the open tasks from all notes. Click a note on the left to see only its tasks. The small note symbol beside each name puts that note on the desktop or takes it away.
+
+A task typed while Everything is chosen goes to a note called Inbox, which is made the first time.
+
+Done lists finished tasks by day, with the note they came from and how many pomodoros they took.
+
+Closing the dashboard leaves your notes and the pomodoro on the desktop. To bring the dashboard back, open Gremlist again or choose All my tasks in any note. Gremlist stops when nothing is left open, or when you press Quit.
+
+Start with Windows opens your notes, without the dashboard, when you sign in.
+
+## Pomodoro
+
+Press play. After 25 minutes of focus it plays a sound and offers a 5 minute break, and every fourth break lasts 15 minutes. The next part waits for you to press play. The pin keeps the window on top of everything, and it starts switched on. The three dots change the lengths and the sound.
+
+To count pomodoros for a task, point at the task and press the clock.
+
+If Gremlist is closed when a round ends, that round does not count.
+
+## Dress up
+
+Pick what to dress along the top: the dashboard, the pomodoro, new notes, or one note.
+
+- **Looks** change everything at once.
+- **Mix and match** takes the creature, tick boxes, floating bits, scenery or lettering from another look.
+- **Go further** has weirdness, colour, pixel size, text size, see-through and text colour. Weirdness set to Still stops all movement. Unhinged adds creatures from other looks.
+- **Wardrobe** keeps looks you like under a name.
+
+Text always keeps enough contrast to read, whatever the colours, unless you choose your own text colour.
+
+## Undo
+
+Deleting a task or a note, clearing finished tasks, and Use this everywhere can each be undone for 8 seconds with the bar at the bottom of the window. A deleted note's bar is in the dashboard.
+
+## Where things are kept
+
+Everything is in `%APPDATA%\Gremlist`.
+
+| File | What it is |
+| --- | --- |
+| `gremlist.json` | Your notes, looks and settings |
+| `gremlist.backup.json` | A copy from the last time Gremlist started well |
+| `damaged-*.json` | A file that could not be read, kept so nothing is lost |
+| `themes` | Your own looks. See [looks](looks.md) |
+
+Set `GREMLIST_HOME` to use another folder.

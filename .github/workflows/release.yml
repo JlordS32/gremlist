@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Pack
+        shell: pwsh
+        run: |
+          mkdir pack
+          copy target/release/gremlist.exe, LICENSE, README.md pack
+          copy assets/fonts/licences pack/font-licences -Recurse
+          Compress-Archive pack/* gremlist-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gremlist-windows
+          path: gremlist-windows.zip
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create ${{ github.ref_name }} gremlist-windows.zip --title "Gremlist ${{ github.ref_name }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

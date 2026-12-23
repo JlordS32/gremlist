@@ -1,0 +1,82 @@
+{
+  "name": "Arcade",
+  "font": "silkscreen",
+  "frame": {
+    "frames": 4,
+    "fps": 6,
+    "slice": [
+      20,
+      26,
+      20,
+      22
+    ],
+    "bar": [
+      5,
+      7,
+      5,
+      13
+    ],
+    "body": [
+      8,
+      27,
+      8,
+      22
+    ]
+  },
+  "critter": {
+    "frames": 9,
+    "idle": [
+      0,
+      3
+    ],
+    "walk": [
+      3,
+      4
+    ],
+    "cheer": [
+      7,
+      2
+    ],
+    "fps": 6,
+    "sink": 5,
+    "floats": false
+  },
+  "tick": {
+    "frames": 5
+  },
+  "burst": {
+    "frames": 4
+  },
+  "timer": {
+    "frames": 9
+  },
+  "drift": {
+    "frames": 3,
+    "motion": "fall",
+    "count": 5
+  },
+  "colors": {
+    "paper": "#0c1022",
+    "ink": "#d4ffe4",
+    "faint": "#6f93a8",
+    "accent": "#ff2e88",
+    "bar_ink": "#8ffbff",
+    "sky": "#0b0620",
+    "sky_ink": "#eafcff",
+    "panel": "#22104a",
+    "panel_ink": "#8ffbff"
+  },
+  "words": {
+    "title": "Enter player name",
+    "task": "Next mission?",
+    "empty": "Insert coin.",
+    "done": "Cleared",
+    "cheers": [
+      "Combo!",
+      "Perfect!",
+      "1UP"
+    ],
+    "focus": "Stage start",
+    "rest": "Bonus round"
+  }
+}
