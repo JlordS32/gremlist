@@ -1,10 +1,11 @@
 <p align="center"><img src="art/icon.png" width="128" alt="A gremlin biting a sticky note"></p>
 <h1 align="center">Gremlist</h1>
-<p align="center">A to-do list that lives on your desktop as unhinged pixel-art sticky notes.</p>
+<p align="center">Desktop sticky notes, a to-do list and a pomodoro timer for Windows 10 and 11, in ordinary or unhinged pixel-art looks.</p>
+<p align="center"><a href="https://github.com/JlordS32/gremlist/releases/latest/download/Gremlist-Setup.exe"><b>Download for Windows</b></a></p>
 
 ![Eight sticky notes, each with its own look and creature](docs/images/notes.png)
 
-Gremlist is a small Windows app written in Rust. Adding and ticking tasks is plain and quick. It starts out as an ordinary dark app, and can get as strange as you like.
+Gremlist is a free, open source sticky notes and to-do app for Windows, written in Rust. It can stand in for Windows Sticky Notes, and copies your old notes over. There is no account. Adding and ticking tasks is plain and quick. It starts out as an ordinary dark app, and can get as strange as you like.
 
 - **Sticky notes** are separate windows. Put them anywhere, resize them, keep them on top. Press + for another. Write tasks or plain text, with bold, italic, underline and strikethrough.
 - **Plain words become dates.** Type "send invoice friday 3pm" or "bins every monday". When it is due the note pops up and shakes, and its creature is not happy.
@@ -34,7 +35,7 @@ Your notes stay on your PC, in one file, and never go to the internet. Once a da
 
 ## Use it
 
-Run `Gremlist-Setup.exe` and press Install. It needs no administrator rights. To update, run the newer one. If you would rather not install anything, unpack the zip and run `gremlist.exe`.
+[Download `Gremlist-Setup.exe`](https://github.com/JlordS32/gremlist/releases/latest/download/Gremlist-Setup.exe), run it and press Install. It needs no administrator rights. To update, run the newer one. If you would rather not install anything, unpack the zip from the [releases page](https://github.com/JlordS32/gremlist/releases/latest) and run `gremlist.exe`.
 
 Gremlist is not signed, so Windows may say it does not know the program. Choose More info, then Run anyway.
 

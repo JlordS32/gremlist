@@ -90,7 +90,7 @@ Microsoft does not document the format. What we rely on: the table `Note` with `
 
 ## New versions
 
-`newer.rs` asks `api.github.com` for the latest release of the repository on its own thread, at the start and then every 24 hours, and compares the number with its own. Windows does the request through WinHTTP. No answer, or an odd one, says nothing. While the repository is private GitHub answers 404, so the notice stays quiet until it is public.
+`newer.rs` asks `api.github.com` for the latest release of the repository on its own thread, at the start and then every 24 hours, and compares the number with its own. Windows does the request through WinHTTP. No answer, or an odd one, says nothing. While there is no release GitHub answers 404, and the notice stays quiet.
 
 ## Saving
 
@@ -120,7 +120,7 @@ The Release workflow runs for every version tag, and by hand from the Actions pa
 
 ## Releases
 
-Raise the version in `Cargo.toml` and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the installer and the zip.
+Raise the version in `Cargo.toml`, rewrite [release-notes.md](release-notes.md), and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the installer and the zip.
 
 ### The installer
 

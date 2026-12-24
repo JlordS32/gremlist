@@ -3,7 +3,7 @@ name = "gremlist"
 version = "0.7.0"
 edition = "2024"
 license = "MIT"
-description = "A to-do list that lives on your desktop as unhinged pixel-art sticky notes"
+description = "Desktop sticky notes, a to-do list and a pomodoro timer for Windows"
 build = "build.rs"
 
 [dependencies]
