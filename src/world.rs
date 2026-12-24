@@ -7,6 +7,7 @@ use crate::{
     model::{Data, Line, Look, Note, Phase, Place, Task, lines},
     platform,
     skin::{Dress, FONTS, Skins},
+    sticky,
     store::{Loaded, Store},
     theme, when,
 };
@@ -106,6 +107,7 @@ pub struct Live {
     pub shake: Option<(f64, Pos2)>,
     pub shake_soon: bool,
     pub gentle: bool,
+    pub used: f64,
 }
 
 impl Live {
@@ -117,6 +119,14 @@ impl Live {
 }
 
 pub enum Lost {
+    Moved {
+        task: u64,
+        from: u64,
+        at: usize,
+        made: Option<u64>,
+        name: String,
+    },
+    Brought(Vec<u64>),
     Task(u64, usize, Task),
     Note(usize, Note),
     Tidied(Vec<u64>),
@@ -124,7 +134,18 @@ pub enum Lost {
     Plans(Vec<(u64, Option<i32>)>),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Carrying {
+    pub task: u64,
+    pub from: Win,
+    pub onto: Option<u64>,
+    pub outside: bool,
+}
+
 pub struct World {
+    pub carrying: Option<Carrying>,
+    pub newer: Option<String>,
+    pub brought: Option<String>,
     pub data: Data,
     pub skins: Skins,
     pub store: Store,
@@ -215,6 +236,9 @@ impl World {
             data.pomodoro.restart();
         }
         let mut world = Self {
+            carrying: None,
+            newer: None,
+            brought: None,
             data,
             saved,
             skins: Skins::new(themes),
@@ -627,6 +651,124 @@ impl World {
         }
     }
 
+    pub fn move_task(&mut self, win: Win, task: u64, to: u64, time: f64) {
+        if let Some((from, at)) = self.data.move_task(task, to, None) {
+            let name = self.data.note(to).map_or(String::new(), Note::name);
+            self.moved(win, task, from, at, None, name, time);
+        }
+    }
+
+    pub fn move_to_new(&mut self, win: Win, task: u64, time: f64) {
+        self.new_note(win);
+        let Some(to) = self.data.notes.last().map(|n| n.id) else {
+            return;
+        };
+        if let Some((from, at)) = self.data.move_task(task, to, None) {
+            self.moved(win, task, from, at, Some(to), "a new note".into(), time);
+        }
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn moved(
+        &mut self,
+        win: Win,
+        task: u64,
+        from: u64,
+        at: usize,
+        made: Option<u64>,
+        name: String,
+        time: f64,
+    ) {
+        let lost = Lost::Moved {
+            task,
+            from,
+            at,
+            made,
+            name,
+        };
+        self.lost = Some((lost, win, time));
+    }
+
+    pub fn note_under(&mut self, from: Win, spot: Pos2) -> Option<u64> {
+        let own = *self.place(from)?;
+        let [left, top] = own.pos?;
+        let (x, y) = ((left + spot.x) * own.scale, (top + spot.y) * own.scale);
+        let over = |place: &Place| {
+            place.pos.is_some_and(|[left, top]| {
+                let [wide, tall] = place.size;
+                (left * place.scale..=(left + wide) * place.scale).contains(&x)
+                    && (top * place.scale..=(top + tall) * place.scale).contains(&y)
+            })
+        };
+        let mut hit: Vec<_> = self
+            .windows()
+            .into_iter()
+            .filter_map(|win| {
+                let place = *self.place(win)?;
+                let used = self.live.get(&win).map_or(0.0, |live| live.used);
+                over(&place).then_some((place.on_top, used, win))
+            })
+            .collect();
+        hit.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        match hit.last() {
+            Some((.., Win::Note(id))) => Some(*id),
+            _ => None,
+        }
+    }
+
+    pub fn bring_sticky_notes(&mut self, as_tasks: bool, time: f64) {
+        let notes = match sticky::find(&self.store.folder) {
+            sticky::Found::Notes(notes) => notes,
+            sticky::Found::NoStickyNotes => {
+                self.brought = Some("No Windows Sticky Notes found on this PC.".into());
+                return;
+            }
+            sticky::Found::Unreadable => {
+                self.brought =
+                    Some("Could not read your Sticky Notes. Close that app and try again.".into());
+                return;
+            }
+        };
+        let kept: Vec<u64> = self.data.notes.iter().map(|n| n.id).collect();
+        self.data.brought.retain(|(_, id)| kept.contains(id));
+        let stamp = now();
+        let mut made = Vec::new();
+        for sticky in &notes {
+            if self.data.brought.iter().any(|(id, _)| *id == sticky.id) {
+                continue;
+            }
+            let id = self.data.add_note(self.data.new_look.clone(), None);
+            if as_tasks {
+                for (line, done) in sticky.as_tasks() {
+                    let task = self.data.add_line(id, None, line, stamp);
+                    if let Some(task) = task.and_then(|task| self.data.task_mut(task)) {
+                        task.done = done.then_some(sticky.changed.unwrap_or(stamp));
+                    }
+                }
+            } else {
+                self.data.add_line(id, None, sticky.as_text(), stamp);
+            }
+            if let Some(place) = self.place(Win::Note(id)) {
+                place.open = false;
+            }
+            if sticky.open {
+                self.open(Win::Note(id));
+            }
+            self.data.brought.push((sticky.id.clone(), id));
+            made.push(id);
+        }
+        self.brought = Some(match made.len() {
+            0 if notes.is_empty() => "Your Sticky Notes are empty.".into(),
+            0 => "Every Sticky Note is already here.".into(),
+            1 => "Copied 1 note. Find it under Notes on the left.".into(),
+            n => format!("Copied {n} notes. Find them under Notes on the left."),
+        });
+        if !made.is_empty() {
+            self.raise = Some(Win::Board);
+            self.lost = Some((Lost::Brought(made), Win::Board, time));
+        }
+    }
+
     pub fn delete_note(&mut self, id: u64, time: f64) {
         if let Some(i) = self.data.notes.iter().position(|n| n.id == id) {
             let note = self.data.notes.remove(i);
@@ -671,6 +813,26 @@ impl World {
                 self.data
                     .bring_back(note.tasks.iter().filter_map(|t| t.done));
                 self.data.notes.insert(i.min(self.data.notes.len()), note);
+            }
+            Some((
+                Lost::Moved {
+                    task,
+                    from,
+                    at,
+                    made,
+                    ..
+                },
+                ..,
+            )) => {
+                self.data.move_task(task, from, Some(at));
+                self.data
+                    .notes
+                    .retain(|n| Some(n.id) != made || !n.tasks.is_empty() || !n.title.is_empty());
+            }
+            Some((Lost::Brought(ids), ..)) => {
+                self.data.notes.retain(|n| !ids.contains(&n.id));
+                self.data.brought.retain(|(_, id)| !ids.contains(id));
+                self.brought = None;
             }
             Some((Lost::Tidied(ids), ..)) => {
                 for id in ids {

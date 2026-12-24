@@ -1,5 +1,27 @@
 # Guide
 
+## Installing, updating and removing
+
+`Gremlist-Setup.exe` puts Gremlist in your own user folder, `%LOCALAPPDATA%\Programs\Gremlist`, and in the Start menu. It needs no administrator rights. The last page offers a desktop shortcut.
+
+To update, run the newer setup. It closes Gremlist, replaces it and leaves your notes and settings alone. If you used the plain `gremlist.exe` before, the setup finds the same notes, and Start with Windows moves to the installed copy. You can then delete the old file.
+
+To remove it, use Installed apps in Windows Settings. Your notes stay in `%APPDATA%\Gremlist` until you delete that folder.
+
+`Gremlist-Setup.exe /S` installs without any windows.
+
+When a new version is out, All tasks says so, with a button for its download page. Skip this version hides that until the next one. Gremlist asks GitHub once a day, and sends nothing about you or your tasks. Settings can turn it off.
+
+## Bringing in Windows Sticky Notes
+
+Open Settings and find Windows Sticky Notes. **Copy as tasks** makes one note for each sticky note and one task for each line. Lines you struck through arrive finished. **Copy as plain text** keeps the lines as writing, without tick boxes.
+
+- Bold, italic, underline and strikethrough come along. Pictures and colours do not.
+- Notes that were open show up on the desktop. The others are in the dashboard.
+- Your Sticky Notes are only read, never changed.
+- Pressing it again copies only what is not here yet. The bar at the bottom undoes the whole copy for 20 seconds.
+- It reads the Sticky Notes app that comes with Windows 10 and 11. It cannot read notes that exist only online, or the older `.snt` files.
+
 ## Sticky notes
 
 Each note is its own window. Drag it by the top bar, or by its creature if it has one. Resize it from the sides, the bottom or the bottom right corner.
@@ -14,8 +36,10 @@ Each note is its own window. Drag it by the top bar, or by its creature if it ha
 | Paste several lines | Add one task for each line |
 | Click the empty part of a note | Write at the end |
 | Click a tick box | Finish a task, or bring it back |
-| Drag a tick box up or down | Move the task, on sticky notes only |
-| Click the three dots beside a task | Set a date, reminder, repeat, priority or steps |
+| Drag a tick box up or down | Reorder the tasks, on sticky notes only |
+| Drag a tick box onto another sticky note | Move the task there |
+| Drag a tick box onto a note's name in the dashboard | Move the task there |
+| Click the three dots beside a task | Set a date, reminder, repeat, priority or steps, or pick another note for it |
 | Point at a task | Also show the delete and timer buttons |
 | Click the creature | Cheer it up |
 | Press X | Hide the note. It stays in the dashboard |
@@ -58,7 +82,7 @@ End a new task with words like these and Gremlist takes them out of the text and
 
 This also works when you change the words of a task you already have. Only the end of the task is read, so "friday drinks with Sam" stays as it is. Lone "sat" and "sun" are left alone too: write "on sun" or "saturday".
 
-Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, time spent, and delete. For a task with a later date, Work on it today puts it on the Today page and keeps its date. Ticking the task does not need its steps to be ticked.
+Click the three dots beside a task, or the small line under it, to open its **details**: date, repeat, priority, steps, the note it is on, time spent, and delete. For a task with a later date, Work on it today puts it on the Today page and keeps its date. Ticking the task does not need its steps to be ticked.
 
 ### Reminders
 
@@ -126,7 +150,7 @@ Closing the dashboard leaves your notes and the timer on the desktop. To bring i
 
 ## Settings
 
-Start with Windows opens your notes without the dashboard when you sign in. The other settings are whether Gremlist keeps running when every window is closed, the quick add shortcut, the reminder sound, opening Today each morning, neglected notes, and tasks on your phone. Quit is here too.
+Start with Windows opens your notes without the dashboard when you sign in. The other settings are whether Gremlist keeps running when every window is closed, the quick add shortcut, the reminder sound, opening Today each morning, neglected notes, copying Windows Sticky Notes, news of new versions, and tasks on your phone. Quit is here too.
 
 ## On your phone
 
@@ -170,7 +194,7 @@ Text is darkened or lightened when a colour change would make it hard to read. T
 
 ## Undo
 
-Deleting a task or a note, hiding finished tasks, Move unfinished to tomorrow, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window, or with Ctrl+Z when you are not typing. A deleted note's bar is in the dashboard.
+Deleting or moving a task, deleting a note, copying Sticky Notes, hiding finished tasks, Move unfinished to tomorrow, and Use on everything can each be undone for 20 seconds with the bar at the bottom of the window, or with Ctrl+Z when you are not typing. A deleted note's bar is in the dashboard.
 
 ## Where things are kept
 
@@ -185,4 +209,4 @@ Everything is in `%APPDATA%\Gremlist`.
 
 Set `GREMLIST_HOME` to use another folder.
 
-`gremlist.exe --add` opens quick add and `gremlist.exe --today` opens Today, for your own shortcuts and scripts.
+`gremlist.exe --add` opens quick add and `gremlist.exe --today` opens Today, for your own shortcuts and scripts. `gremlist.exe --quit` closes the running copy and waits until it has saved.

@@ -31,11 +31,21 @@ jobs:
           copy target/release/gremlist.exe, LICENSE, README.md pack
           copy assets/fonts/licences pack/font-licences -Recurse
           Compress-Archive pack/* gremlist-windows.zip
+      - name: Installer
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          & $nsis "/DVERSION=$version" "/DEXE=$pwd\target\release\gremlist.exe" "/DOUT=$pwd\Gremlist-Setup.exe" installer\gremlist.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: gremlist-windows
-          path: gremlist-windows.zip
+          path: |
+            gremlist-windows.zip
+            Gremlist-Setup.exe
       - if: startsWith(github.ref, 'refs/tags/')
-        run: gh release create ${{ github.ref_name }} gremlist-windows.zip --title "Gremlist ${{ github.ref_name }}" --generate-notes
+        run: gh release create ${{ github.ref_name }} Gremlist-Setup.exe gremlist-windows.zip --title "Gremlist ${{ github.ref_name }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

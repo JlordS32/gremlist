@@ -16,7 +16,7 @@ impl Marks {
         self.0.is_empty()
     }
 
-    fn gather(letters: &[u8]) -> Self {
+    pub fn gather(letters: &[u8]) -> Self {
         if letters.iter().all(|style| *style == 0) {
             return Self::default();
         }

@@ -3,6 +3,7 @@ import json
 import pathlib
 
 import feral
+import installer
 import pix
 from icons import app_icon, icons
 
@@ -36,6 +37,7 @@ def build(look):
 def main():
     pix.strip(icons()).save(ROOT / "icons.png")
     app_icon().save(ROOT / "icon.png")
+    installer.build(ROOT)
     feral.build(ROOT)
     for look in LOOKS:
         if (ROOT / "looks" / (look.replace("-", "_") + ".py")).exists():

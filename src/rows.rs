@@ -11,7 +11,7 @@ use crate::{
     styling::{Words, note_cursor, pen},
     when,
     widgets::{Icon, icon_for, icon_size, on, one_line, small_px},
-    world::{Edited, Page, Win, World, now},
+    world::{Carrying, Edited, Page, Win, World, now},
 };
 
 pub struct Ink {
@@ -158,13 +158,12 @@ pub fn task_row(
 
     let at = Pos2::new(left, row_top + (first - tick.y) / 2.0);
     let box_rect = Rect::from_min_size(at, tick);
-    let sense = if matches!(win, Win::Note(_)) {
-        Sense::click_and_drag()
-    } else {
-        Sense::click()
-    };
     let click = ui
-        .interact(box_rect.expand(4.0), id.with("tick"), sense)
+        .interact(
+            box_rect.expand(4.0),
+            id.with("tick"),
+            Sense::click_and_drag(),
+        )
         .on_hover_cursor(CursorIcon::PointingHand);
     click.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, &item.text));
     let last = dress.tick_frames() - 1;
@@ -189,7 +188,28 @@ pub fn task_row(
     if click.dragged()
         && let Some(pointer) = ui.input(|i| i.pointer.interact_pos())
     {
-        ui.data_mut(|d| d.insert_temp(Id::unique(("carrying", win)), (task, pointer.y)));
+        let outside = !ui.ctx().viewport_rect().contains(pointer);
+        let onto = if outside {
+            world.note_under(win, pointer)
+        } else {
+            let held = world.carrying.filter(|held| !held.outside);
+            held.and_then(|held| held.onto)
+        };
+        world.carrying = Some(Carrying {
+            task,
+            from: win,
+            onto: onto.filter(|id| *id != note),
+            outside,
+        });
+        if matches!(win, Win::Note(_)) && !outside {
+            ui.data_mut(|d| d.insert_temp(Id::unique(("carrying", win)), (task, pointer.y)));
+        }
+    }
+    if click.drag_stopped()
+        && let Some(to) = world.carrying.take().and_then(|held| held.onto)
+    {
+        world.move_task(win, task, to, time);
+        ui.ctx().request_repaint();
     }
 
     let step = icon_size(ui, dress);
@@ -219,7 +239,7 @@ pub fn task_row(
         }
     }
     let shade = if hovered { ink.text } else { ink.faint };
-    let tip = "Date, reminder, repeat, steps";
+    let tip = "Date, reminder, repeat, steps, move";
     if !done && spot(ui, 0.0, Icon::Menu, shade, tip) {
         world.live(win).look_into(Some(task));
     }
@@ -597,7 +617,13 @@ pub fn undo_bar(ui: &Ui, world: &mut World, win: Win, dress: &Dress, area: Rect)
         world.lost = None;
         return;
     }
+    let moved;
     let words = match lost {
+        crate::world::Lost::Moved { name, .. } => {
+            moved = format!("Moved to {name}");
+            &moved
+        }
+        crate::world::Lost::Brought(_) => "Notes copied",
         crate::world::Lost::Task(..) => "Task deleted",
         crate::world::Lost::Note(..) => "Note deleted",
         crate::world::Lost::Tidied(_) => "Finished tasks hidden",

@@ -104,9 +104,28 @@ pub fn show(ui: &mut Ui, world: &mut World) {
         pos2(main.right() - 160.0, main.top() + 10.0),
         vec2(0.0, 0.0),
     );
+    held_task(ui, world, &dress);
     let live = world.live(win);
     effects(ui, &dress, live, bubble, time);
     keep_moving(ui, &dress, live, time);
+}
+
+fn held_task(ui: &Ui, world: &World, dress: &Dress) {
+    let Some(held) = world.carrying.filter(|held| held.from == Win::Board) else {
+        return;
+    };
+    let (Some(item), Some(at)) = (
+        world.data.task(held.task),
+        ui.input(|i| i.pointer.interact_pos()),
+    ) else {
+        return;
+    };
+    let accent = dress.palette.accent;
+    let words = one_line(ui, &item.text, dress.font(0.95), on(accent), 220.0);
+    let room = Rect::from_min_size(at + vec2(14.0, 6.0), words.size() + vec2(16.0, 8.0));
+    dress.block(ui.painter(), room, 2.0, accent);
+    ui.painter()
+        .galley(room.min + vec2(8.0, 4.0), words, on(accent));
 }
 
 fn floor_room(dress: &Dress) -> f32 {
@@ -177,6 +196,27 @@ fn warnings(ui: &mut Ui, world: &mut World, dress: &Dress) {
             }
             if pill(ui, dress, &ink, None, "Later", false) {
                 world.news = None;
+            }
+        });
+        ui.add_space(6.0);
+    }
+    if world.page == Page::Todo
+        && let Some(version) = world.newer.clone()
+    {
+        warning(ui, &format!("Gremlist {version} is out."));
+        let ink = Ink {
+            text: dress.palette.panel_ink,
+            faint: dress.palette.panel_ink,
+            back: dress.palette.panel,
+        };
+        ui.horizontal_wrapped(|ui| {
+            let get = pill(ui, dress, &ink, None, "Open the download page", false);
+            if get {
+                crate::platform::browse(crate::newer::PAGE);
+            }
+            if pill(ui, dress, &ink, None, "Skip this version", false) || get {
+                world.data.settings.skipped = version;
+                world.newer = None;
             }
         });
         ui.add_space(6.0);
@@ -327,6 +367,7 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
         .id_salt("notes")
         .max_height((ui.available_height() - foot).max(60.0))
         .show(ui, |ui| {
+            let mut under = None;
             for (id, name, left, open) in list {
                 let note = Item {
                     icon: Icon::Note,
@@ -335,11 +376,26 @@ fn sidebar(ui: &mut Ui, world: &mut World, dress: &Dress) {
                     chosen: listing && world.filter == Some(id),
                     open: Some(open),
                 };
+                let before = ui.cursor().min;
                 let (picked, toggled) = side_row(ui, dress, id + 10, note);
+                let row =
+                    Rect::from_min_max(before, pos2(ui.max_rect().right(), ui.cursor().top()));
+                if ui.rect_contains_pointer(row) {
+                    under = Some((id, row));
+                }
                 if toggled {
                     world.toggle(Win::Note(id));
                 } else if picked {
                     world.go(Page::Todo, Some(id));
+                }
+            }
+            if let Some(held) = &mut world.carrying
+                && held.from == Win::Board
+                && !held.outside
+            {
+                held.onto = under.map(|(id, _)| id);
+                if let Some((_, row)) = under {
+                    dress.block(ui.painter(), row, 2.0, accent.gamma_multiply(0.35));
                 }
             }
         });

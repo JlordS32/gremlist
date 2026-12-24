@@ -11,7 +11,7 @@ use eframe::egui::{
 use crate::{
     board,
     model::Place,
-    note, phone, platform, quick, timer, today,
+    newer, note, phone, platform, quick, timer, today,
     world::{Win, World},
 };
 
@@ -21,6 +21,7 @@ pub struct App {
     last_save: f64,
     desk: platform::Desk,
     phone: phone::Phone,
+    newer: newer::Newer,
 }
 
 fn lock(world: &Mutex<World>) -> MutexGuard<'_, World> {
@@ -43,6 +44,7 @@ impl App {
         Self {
             desk,
             phone: phone::Phone::default(),
+            newer: newer::Newer::default(),
             world: Arc::new(Mutex::new(world)),
             icon,
             last_save: 0.0,
@@ -151,6 +153,13 @@ fn show(ui: &mut egui::Ui, world: &Mutex<World>, win: Win) {
             info.close_requested(),
         )
     });
+    let (time, focused, down) = ctx.input(|i| {
+        let focused = i.viewport().focused == Some(true);
+        (i.time, focused, i.pointer.any_down())
+    });
+    if focused {
+        world.live(win).used = time;
+    }
     let shaking = shake(&ctx, &mut world, win, rect.map(|r| r.min));
     if let (Some(rect), false, Some(place)) = (rect, minimized || shaking, world.place(win)) {
         place.pos = Some([rect.min.x, rect.min.y]);
@@ -163,6 +172,9 @@ fn show(ui: &mut egui::Ui, world: &Mutex<World>, win: Win) {
         Win::Today => today::show(ui, &mut world),
         Win::Quick => quick::show(ui, &mut world),
         Win::Note(id) => note::show(ui, &mut world, id),
+    }
+    if !down && world.carrying.is_some_and(|held| held.from == win) {
+        world.carrying = None;
     }
     if close {
         world.close(win);
@@ -211,6 +223,7 @@ impl eframe::App for App {
         self.desk.listen_for(&world.data.settings.shortcut);
         world.shortcut_taken = self.desk.shortcut_taken();
         self.phone.follow(&mut world, &shared, &ctx);
+        self.newer.follow(&mut world, &shared);
         world.new_day();
         world.count_finished();
         if world.ring(ctx.input(|i| i.time)) {

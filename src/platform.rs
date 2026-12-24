@@ -28,6 +28,11 @@ mod imp {
                 GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint,
             },
             Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY},
+            Networking::WinHttp::{
+                WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE, WinHttpCloseHandle,
+                WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpReadData,
+                WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+            },
             System::Registry::{
                 HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
                 RegSetKeyValueW,
@@ -35,13 +40,13 @@ mod imp {
             System::Threading::GetCurrentThreadId,
             UI::{
                 HiDpi::GetDpiForSystem,
-                Shell::{DefSubclassProc, SetWindowSubclass},
+                Shell::{DefSubclassProc, SetWindowSubclass, ShellExecuteW},
                 WindowsAndMessaging::{
                     EnumThreadWindows, GetSystemMetrics, IsZoomed, MB_ICONERROR, MB_OK,
                     MessageBoxW, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN,
-                    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-                    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
-                    WM_NCCALCSIZE,
+                    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_SHOWNORMAL, SWP_FRAMECHANGED,
+                    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+                    SetWindowPos, WM_NCCALCSIZE,
                 },
             },
         },
@@ -88,6 +93,76 @@ mod imp {
 
     pub fn scale() -> Option<f32> {
         Some(unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0)
+    }
+
+    pub fn browse(page: &str) {
+        let page: Vec<u16> = page.encode_utf16().chain([0]).collect();
+        unsafe {
+            ShellExecuteW(
+                null_mut(),
+                w!("open"),
+                page.as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            )
+        };
+    }
+
+    struct Line(*mut core::ffi::c_void);
+
+    impl Line {
+        fn new(line: *mut core::ffi::c_void) -> Option<Self> {
+            (!line.is_null()).then_some(Self(line))
+        }
+    }
+
+    impl Drop for Line {
+        fn drop(&mut self) {
+            unsafe { WinHttpCloseHandle(self.0) };
+        }
+    }
+
+    pub fn latest_release() -> Option<String> {
+        unsafe {
+            let web = Line::new(WinHttpOpen(
+                w!("Gremlist"),
+                WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                null(),
+                null(),
+                0,
+            ))?;
+            WinHttpSetTimeouts(web.0, 10_000, 10_000, 10_000, 10_000);
+            let site = Line::new(WinHttpConnect(web.0, w!("api.github.com"), 443, 0))?;
+            let ask = Line::new(WinHttpOpenRequest(
+                site.0,
+                w!("GET"),
+                w!("/repos/JlordS32/gremlist/releases/latest"),
+                null(),
+                null(),
+                null(),
+                WINHTTP_FLAG_SECURE,
+            ))?;
+            if WinHttpSendRequest(ask.0, null(), 0, null(), 0, 0, 0) == 0
+                || WinHttpReceiveResponse(ask.0, null_mut()) == 0
+            {
+                return None;
+            }
+            let mut answer = Vec::new();
+            let mut part = vec![0_u8; 16 * 1024];
+            while answer.len() < 1024 * 1024 {
+                let mut got = 0;
+                let room = part.len() as u32;
+                if WinHttpReadData(ask.0, part.as_mut_ptr().cast(), room, &raw mut got) == 0 {
+                    return None;
+                }
+                if got == 0 {
+                    break;
+                }
+                answer.extend_from_slice(&part[..got as usize]);
+            }
+            String::from_utf8(answer).ok()
+        }
     }
 
     pub fn tell(text: &str) {
@@ -242,6 +317,19 @@ mod imp {
 
     pub fn scale() -> Option<f32> {
         None
+    }
+
+    pub fn browse(page: &str) {
+        let _ = std::process::Command::new("xdg-open").arg(page).spawn();
+    }
+
+    pub fn latest_release() -> Option<String> {
+        let page = "https://api.github.com/repos/JlordS32/gremlist/releases/latest";
+        let answer = std::process::Command::new("curl")
+            .args(["-sfm", "20", page])
+            .output()
+            .ok()?;
+        String::from_utf8(answer.stdout).ok()
     }
 
     pub fn tell(text: &str) {

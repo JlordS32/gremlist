@@ -50,6 +50,19 @@ pub fn paper(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress) -> Paper {
         body = feral::grow(ui.painter(), dress, &art, paper, body, wild, time);
     }
 
+    if let (Win::Note(id), Some(held)) = (win, world.carrying)
+        && held.onto == Some(id)
+        && held.outside
+    {
+        let ink = dress.palette.accent;
+        dress.block(
+            ui.painter(),
+            body.expand(2.0),
+            dress.px,
+            ink.gamma_multiply(0.35),
+        );
+    }
+
     let cheering = world.live(win).cheer.is_some();
     let mut bubble = Rect::from_min_size(bar.left_top() + egui::vec2(40.0, 2.0), egui::Vec2::ZERO);
     let guests = if dress.look.weird == 3 { 3 } else { 1 };

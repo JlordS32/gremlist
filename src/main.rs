@@ -8,6 +8,7 @@ mod dressup;
 mod feral;
 mod marks;
 mod model;
+mod newer;
 mod note;
 mod phone;
 mod platform;
@@ -18,6 +19,7 @@ mod settings;
 mod skin;
 mod smooth;
 mod stats;
+mod sticky;
 mod store;
 mod styling;
 mod theme;
@@ -40,6 +42,9 @@ use crate::{
 };
 
 fn main() {
+    if std::env::args().any(|arg| arg == "--quit") {
+        std::process::exit(i32::from(!Store::close_running()));
+    }
     if let Err(why) = run() {
         platform::tell(&format!("Gremlist could not start.\n\n{why}"));
     }
@@ -55,7 +60,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let mut world = World::new(store, asked("--quiet") || !ask.is_empty())?;
-    world.answer(ask);
+    if !asked("--quiet") {
+        world.answer(ask);
+    }
     let picture = image::load_from_memory(include_bytes!("../art/icon.png"))?.to_rgba8();
     let icon = Arc::new(IconData {
         width: picture.width(),

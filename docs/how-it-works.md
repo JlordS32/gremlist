@@ -37,7 +37,10 @@ Vertical sync is off on purpose. With it on, every open note would wait for the 
 | `tray.rs` | Windows only: the tray icon and the shortcut |
 | `phone.rs`, `phone.html` | The small web server for the phone, and the page it serves |
 | `note.rs`, `board.rs`, `timer.rs`, `dressup.rs` | One for each screen |
-| `platform.rs` | Windows only: starting with Windows, screen size, the sounds |
+| `sticky.rs` | Reads the notes of Windows Sticky Notes |
+| `newer.rs` | Asks once a day whether a new version is out |
+| `platform.rs` | Windows only: starting with Windows, screen size, the sounds, asking GitHub |
+| `installer/gremlist.nsi`, `scripts/installer.sh` | The installer, and building it on Linux |
 | `build.rs` | Packs `art/themes` into the program and makes the icon |
 
 ## Text
@@ -73,6 +76,22 @@ Off by default. When it is on, `phone.rs` listens on the first free port from 47
 - The page asks for `all` every 4 seconds while it is visible. Task text is always set as text, never as markup, and the page's security policy forbids outside requests.
 - The PC's own address is found by asking the system which network card it would use. No packet is sent.
 
+## Moving a task
+
+`World::carrying` holds the task being dragged, the window it left and the note it is over. Inside the dashboard the sidebar sets that note. Outside the window, `World::note_under` turns the pointer into real screen pixels and looks for the window there. When windows overlap it takes the one that stays on top, then the one used last. The window keeps getting the pointer while the button is down, so the drop is handled where the drag began.
+
+## Windows Sticky Notes
+
+The notes are in `%LOCALAPPDATA%\Packages\Microsoft.MicrosoftStickyNotes_*\LocalState\plum.sqlite`, an SQLite file. `sticky.rs` copies it and its `-wal` log into a folder beside our own notes, reads the copy and deletes it, so the original is never opened. SQLite is built in through `rusqlite`.
+
+Microsoft does not document the format. What we rely on: the table `Note` with `Text`, `Id`, `IsOpen`, `DeletedAt` and `UpdatedAt`, and text where each paragraph starts with `\id=` and a UUID, and styles are switched with `\b`, `\i`, `\ul` and `\strike`, and off with a `0` or `\ulnone`. Only those signs are taken out. Anything else stays in the text.
+
+`brought` in the saved data remembers which sticky note became which note, so a second copy skips those that are still here.
+
+## New versions
+
+`newer.rs` asks `api.github.com` for the latest release of the repository on its own thread, at the start and then every 24 hours, and compares the number with its own. Windows does the request through WinHTTP. No answer, or an odd one, says nothing. While the repository is private GitHub answers 404, so the notice stays quiet until it is public.
+
 ## Saving
 
 `World` keeps the last saved copy and compares once a second. A save writes a new file and then swaps it in, so a crash cannot leave half a file. Half-typed tasks are saved as drafts and become tasks at the next start.
@@ -101,4 +120,14 @@ The Release workflow runs for every version tag, and by hand from the Actions pa
 
 ## Releases
 
-Raise the version in `Cargo.toml` and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the zip.
+Raise the version in `Cargo.toml` and push a tag such as `v0.1.0`. `.github/workflows/release.yml` tests, builds and attaches the installer and the zip.
+
+### The installer
+
+`installer/gremlist.nsi` is an [NSIS](https://nsis.sourceforge.io) script. On Linux, `scripts/installer.sh <exe> <output>` builds it and takes the version from `Cargo.toml`.
+
+- It installs for one user, so it never asks for administrator rights.
+- Before it copies anything it runs the new `gremlist.exe --quit`. That leaves `quit` in the `show` file and waits up to 15 seconds for the lock, so the running copy saves first, from wherever it was started. If that fails the installer stops and changes nothing.
+- If Start with Windows was on, it is pointed at the installed copy.
+- The uninstaller removes only the files the installer made, and never the notes.
+- The pictures come from `art/installer.py`.

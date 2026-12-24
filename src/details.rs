@@ -30,6 +30,7 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
     let today = when::day_of(stamp);
     let mut leave = false;
     let mut delete = false;
+    let mut moved = None;
     egui::ScrollArea::vertical()
         .id_salt(("details", task))
         .auto_shrink([false, false])
@@ -123,6 +124,9 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
             section(ui, dress, "Steps", ink);
             steps(ui, dress, win, &mut item.steps, task, ink);
 
+            section(ui, dress, "Note", ink);
+            moved = notes(ui, world, dress, task, ink);
+
             if let Some(spent) = length(item.spent) {
                 section(ui, dress, "Time", ink);
                 let rounds = match item.rounds {
@@ -150,9 +154,38 @@ pub fn show(ui: &mut Ui, world: &mut World, win: Win, dress: &Dress, task: u64, 
     if delete {
         world.delete_task(win, task, time);
     }
-    if leave || delete {
+    match moved {
+        Some(Some(note)) => world.move_task(win, task, note, time),
+        Some(None) => world.move_to_new(win, task, time),
+        None => {}
+    }
+    if leave || delete || moved.is_some() {
         world.live(win).look_into(None);
     }
+}
+
+fn notes(ui: &mut Ui, world: &World, dress: &Dress, task: u64, ink: &Ink) -> Option<Option<u64>> {
+    let mut chosen = None;
+    ui.horizontal_wrapped(|ui| {
+        for note in &world.data.notes {
+            let own = note.tasks.iter().any(|t| t.id == task);
+            if pill(ui, dress, ink, None, &short(&note.name()), own) && !own {
+                chosen = Some(Some(note.id));
+            }
+        }
+        if pill(ui, dress, ink, Some(Icon::Plus), "New note", false) {
+            chosen = Some(None);
+        }
+    });
+    chosen
+}
+
+fn short(name: &str) -> String {
+    if name.chars().count() <= 24 {
+        return name.to_owned();
+    }
+    let start: String = name.chars().take(23).collect();
+    format!("{}\u{2026}", start.trim_end())
 }
 
 fn section(ui: &mut Ui, dress: &Dress, name: &str, ink: &Ink) {

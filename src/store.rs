@@ -3,7 +3,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use crate::model::Data;
@@ -49,6 +49,33 @@ impl Store {
             folder,
             _lock: Some(lock),
         }))
+    }
+
+    pub fn close_running() -> bool {
+        Self::close_running_in(&home(), Duration::from_secs(15))
+    }
+
+    fn close_running_in(folder: &Path, patience: Duration) -> bool {
+        let Ok(lock) = File::options()
+            .write(true)
+            .open(folder.join("running.lock"))
+        else {
+            return true;
+        };
+        if lock.try_lock().is_ok() {
+            return true;
+        }
+        if fs::write(folder.join("show"), "quit").is_err() {
+            return false;
+        }
+        let start = Instant::now();
+        while start.elapsed() < patience {
+            std::thread::sleep(Duration::from_millis(100));
+            if lock.try_lock().is_ok() {
+                return true;
+            }
+        }
+        false
     }
 
     pub fn asked_to_show(&self) -> Option<String> {
@@ -169,6 +196,17 @@ mod tests {
                 .starts_with("damaged-")
         });
         assert!(kept);
+    }
+
+    #[test]
+    fn a_running_copy_is_asked_to_quit() {
+        let (folder, store) = fresh("quit");
+        let short = Duration::from_millis(300);
+        assert!(!Store::close_running_in(&folder, short));
+        assert_eq!(store.asked_to_show().as_deref(), Some("quit"));
+        drop(store);
+        assert!(Store::close_running_in(&folder, short));
+        assert!(Store::close_running_in(&folder.join("nowhere"), short));
     }
 
     #[test]

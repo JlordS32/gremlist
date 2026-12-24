@@ -420,6 +420,8 @@ pub struct Data {
     pub best: usize,
     pub last_day: i32,
     pub told_about_tray: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub brought: Vec<(String, u64)>,
     pub settings: Settings,
 }
 
@@ -434,6 +436,9 @@ pub struct Settings {
     pub by_date: bool,
     pub phone: bool,
     pub phone_key: String,
+    pub newer: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub skipped: String,
 }
 
 impl Default for Settings {
@@ -447,6 +452,8 @@ impl Default for Settings {
             by_date: false,
             phone: false,
             phone_key: String::new(),
+            newer: true,
+            skipped: String::new(),
         }
     }
 }
@@ -473,6 +480,7 @@ impl Default for Data {
             best: 0,
             last_day: 0,
             told_about_tray: false,
+            brought: Vec::new(),
             settings: Settings::default(),
         }
     }
@@ -552,6 +560,21 @@ impl Data {
             },
         );
         Some(id)
+    }
+
+    pub fn move_task(&mut self, task: u64, to: u64, at: Option<usize>) -> Option<(u64, usize)> {
+        self.note(to)?;
+        let (from, was) = self.notes.iter().find_map(|note| {
+            let at = note.tasks.iter().position(|t| t.id == task)?;
+            Some((note.id, at))
+        })?;
+        if from == to {
+            return None;
+        }
+        let item = self.note_mut(from)?.tasks.remove(was);
+        let tasks = &mut self.note_mut(to)?.tasks;
+        tasks.insert(at.unwrap_or(tasks.len()).min(tasks.len()), item);
+        Some((from, was))
     }
 
     pub fn write_task(
@@ -819,6 +842,28 @@ mod tests {
             assert_eq!(Look::of(calm).weird, 0);
         }
         assert_eq!(Look::of("ghost").weird, 2);
+    }
+
+    #[test]
+    fn a_task_moves_to_another_note_and_back() {
+        let (mut data, from) = with_note();
+        let to = data.add_note(Look::default(), None);
+        let first = data.add_task(from, None, "a", 1).unwrap();
+        data.add_task(from, None, "b", 1);
+        data.add_task(to, None, "z", 1);
+        assert_eq!(data.move_task(first, to, None), Some((from, 0)));
+        assert_eq!(data.move_task(first, to, None), None);
+        assert_eq!(data.move_task(first, 999, None), None);
+        let texts = |data: &Data, note: usize| -> Vec<String> {
+            data.notes[note]
+                .tasks
+                .iter()
+                .map(|t| t.text.clone())
+                .collect()
+        };
+        assert_eq!(texts(&data, 1), ["z", "a"]);
+        assert_eq!(data.move_task(first, from, Some(0)), Some((to, 1)));
+        assert_eq!(texts(&data, 0), ["a", "b"]);
     }
 
     #[test]

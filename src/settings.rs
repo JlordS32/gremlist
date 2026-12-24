@@ -89,6 +89,37 @@ pub fn show(ui: &mut Ui, world: &mut World, dress: &Dress) {
                 "After 3 days ordinary looks fade, and pixel looks grow moss and teeth.",
             );
 
+            part(ui, "Windows Sticky Notes");
+            label(
+                ui,
+                dress,
+                "Copies them into Gremlist, one note each. The old ones stay as they are.",
+                0.85,
+                ink.faint,
+            );
+            ui.horizontal_wrapped(|ui| {
+                for (name, as_tasks) in [("Copy as tasks", true), ("Copy as plain text", false)] {
+                    if pill(ui, dress, &ink, None, name, false) {
+                        let time = ui.input(|i| i.time);
+                        world.bring_sticky_notes(as_tasks, time);
+                    }
+                }
+            });
+            if let Some(words) = &world.brought {
+                label(ui, dress, words, 0.95, ink.text);
+            }
+
+            part(ui, "New versions");
+            toggle(
+                ui,
+                &mut world.data.settings.newer,
+                "Tell me when a new version is out",
+            );
+            small(
+                ui,
+                "Asks GitHub once a day. Nothing about you or your tasks is sent.",
+            );
+
             part(ui, "Phone");
             phone(ui, world, dress, &ink);
             ui.add_space(30.0);

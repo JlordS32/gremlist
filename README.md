@@ -30,11 +30,15 @@ Gremlist is a small Windows app written in Rust. Adding and ticking tasks is pla
 
 ![The phone page: today's tasks, and every note in its own look](docs/images/phone.png)
 
-Your notes stay on your PC, in one file. Nothing goes to the internet. The phone page is off until you turn it on, and works only on your own network.
+Your notes stay on your PC, in one file, and never go to the internet. Once a day Gremlist asks GitHub whether a new version is out, and Settings can turn that off. The phone page is off until you turn it on, and works only on your own network.
 
 ## Use it
 
-Run `gremlist.exe`. There is nothing to install. The [guide](docs/guide.md) covers everything it does.
+Run `Gremlist-Setup.exe` and press Install. It needs no administrator rights. To update, run the newer one. If you would rather not install anything, unpack the zip and run `gremlist.exe`.
+
+Gremlist is not signed, so Windows may say it does not know the program. Choose More info, then Run anyway.
+
+Coming from Windows Sticky Notes? Settings can copy your notes over. The [guide](docs/guide.md) covers everything it does.
 
 ## Build it
 
